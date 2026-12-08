@@ -4,6 +4,7 @@ import express from 'express';
 import multer from 'multer';
 
 import { normalizeItems } from './items.mjs';
+import { createScanLimiter } from './rate-limit.mjs';
 
 // Shared with the app at shared/limits.json so the two cannot drift apart.
 const require = createRequire(import.meta.url);
@@ -48,36 +49,12 @@ const ANALYSIS_PROMPT =
   'Analyze this food photo. Return only JSON with an items array. Give every distinct main food on the plate its own item - a burger and fries are two items, never one blended estimate. Count small condiments such as ketchup, sauces, dips or dressings inside the dish they come with instead of listing them separately. Each item needs name (string), minCalories and maxCalories (numbers for the visible portion, a realistic range that covers portion-size and recipe uncertainty), ingredients (array of short strings) and confidence (number from 0 to 1). Be conservative: when the portion is unclear, widen the range instead of guessing.';
 
 // /analyze spends the owner's Gemini quota on every call, so a client gets only
-// so many scans per window. In-memory and per process by design: restarting the
-// server clears the counts, and the app is a single-process dev service.
-const rateLimitWindowMs = Number(process.env.RATE_LIMIT_WINDOW_MS || 60_000);
-const rateLimitMaxRequests = Number(process.env.RATE_LIMIT_MAX_REQUESTS || 10);
-const scanRequests = new Map();
-
-/** Records a scan request from this client, or reports how long until it may retry. */
-function takeScanSlot(key) {
-  const now = Date.now();
-  const windowStart = now - rateLimitWindowMs;
-  const recent = (scanRequests.get(key) ?? []).filter((at) => at > windowStart);
-
-  if (recent.length >= rateLimitMaxRequests) {
-    scanRequests.set(key, recent);
-    const retryAfterMs = recent[0] + rateLimitWindowMs - now;
-    return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil(retryAfterMs / 1000)) };
-  }
-
-  recent.push(now);
-  scanRequests.set(key, recent);
-
-  // Forget clients that have gone quiet, so the map cannot grow without bound.
-  if (scanRequests.size > 500) {
-    for (const [client, times] of scanRequests) {
-      if (times.every((at) => at <= windowStart)) scanRequests.delete(client);
-    }
-  }
-
-  return { allowed: true };
-}
+// so many scans per window. The counting lives in rate-limit.mjs so it can be
+// tested without starting a server.
+const takeScanSlot = createScanLimiter({
+  windowMs: Number(process.env.RATE_LIMIT_WINDOW_MS || 60_000),
+  maxRequests: Number(process.env.RATE_LIMIT_MAX_REQUESTS || 10),
+});
 
 /** Refuses a scan before the upload is parsed, so a flood costs no memory. */
 function limitScans(request, response, next) {

@@ -22,10 +22,13 @@
   "scripts": {
     "start": "expo start",
     "server": "node server/index.mjs",
-    "test": "node --test server/items.test.mjs src/nutrition.test.mts",
+    "test": "node --test server/items.test.mjs server/rate-limit.test.mjs src/nutrition.test.mts",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web"
+  },
+  "engines": {
+    "node": ">=22.18"
   },
   "private": true
 }

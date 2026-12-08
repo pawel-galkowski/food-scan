@@ -17,7 +17,7 @@ Estimates are approximate by nature: the app is a convenience for keeping a food
 
 ## Requirements
 
-- Node.js 20 or newer (developed on Node 24)
+- Node.js 22.18 or newer. The tests import the TypeScript source directly, which relies on Node's built-in type stripping; the app was developed on Node 24.
 - The Expo tooling for SDK 57 (`npx expo`) and Expo Go on a phone, or an emulator/simulator
 - A Google Gemini API key for the analysis service
 
@@ -67,9 +67,10 @@ The app needs the camera (or photo library) permission. On a machine without a r
 npm test
 ```
 
-22 `node:test` cases that need no API key and no network:
+27 `node:test` cases that need no API key and no network:
 
 - `server/items.test.mjs` — duplicate merging, the condiment fold, and the head-word guard that keeps `Ketchup Chips` a dish while folding `Ketchup`.
+- `server/rate-limit.test.mjs` — the scan window: the allowed count, the wait the oldest slot imposes, the window sliding rather than resetting in blocks, per-client budgets, and the one-second floor on `Retry-After`.
 - `src/nutrition.test.mts` — the range, midpoint and portion scaling together, the midpoint fallback for items without a range, a range clipped at the per-entry ceiling, and a portion that must be refused.
 
 ## The analysis endpoint
@@ -112,6 +113,8 @@ src/components/GoalEditor.tsx   daily goal
 server/index.mjs            Express API and the Gemini request
 server/items.mjs            normalizeItems: merge duplicates, fold condiments
 server/items.test.mjs       unit tests for those rules
+server/rate-limit.mjs       sliding-window scan limiter
+server/rate-limit.test.mjs  unit tests for the limiter
 
 shared/limits.json          calorie ceiling and item count, read by both sides
 
