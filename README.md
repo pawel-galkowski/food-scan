@@ -68,11 +68,12 @@ The app needs the camera (or photo library) permission. On a machine without a r
 npm test
 ```
 
-29 `node:test` cases that need no API key and no network:
+37 `node:test` cases that need no API key and no network:
 
 - `server/items.test.mjs` — duplicate merging, the condiment fold, and the head-word guard that keeps `Ketchup Chips` a dish while folding `Ketchup`.
 - `server/rate-limit.test.mjs` — the scan limits: the allowed count, the wait the oldest slot imposes, the window sliding rather than resetting in blocks, per-client budgets, the one-second floor on `Retry-After`, and the daily cap holding even when the minute budget is free.
 - `src/nutrition.test.mts` — the range, midpoint and portion scaling together, the midpoint fallback for items without a range, a range clipped at the per-entry ceiling, and a portion that must be refused.
+- `src/scan-limit.test.mts` — the wait wording from seconds through hours to a full day, the alert built from `Retry-After` plus the server's `reason`, and the fallback when either is missing.
 
 ## The analysis endpoint
 

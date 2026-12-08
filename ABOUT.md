@@ -113,11 +113,12 @@ The palette lives in `src/theme.ts` (ink, cream, mint, amber, green), and every 
 
 ## Testing
 
-`npm test` runs three suites with `node:test`, no network and no API key:
+`npm test` runs four suites with `node:test`, no network and no API key:
 
 - `server/items.test.mjs` — clamping, dropping, duplicate merging (including the fries case that must stay split), condiment folding into the largest dish only, the head-word guard, the size ceiling, and the per-meal ceiling.
 - `server/rate-limit.test.mjs` — the scan window against a controlled clock: how many scans a client gets, the wait it is told to take, the window sliding rather than resetting in blocks, the daily cap holding after the minute budget frees up, and one client never blocking another.
 - `src/nutrition.test.mts` — range, midpoint and portion scaling together at 2x and 0.5x, the midpoint fallback when an item has no range, the clipped high end, and a portion that must be refused.
+- `src/scan-limit.test.mts` — the wait a limit asks for, worded from seconds to "in 24 hours", and the 429 alert built from `Retry-After` and the server's `reason`, including when a body carries neither.
 
 There is no test for the scan screen itself; the flows were checked by hand on an emulator, and `NEXT-STEPS.md` records what that covered.
 
