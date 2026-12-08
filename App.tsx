@@ -137,9 +137,11 @@ function Root() {
               caloriesLow: calories === meal.calories ? meal.caloriesLow : undefined,
               caloriesHigh: calories === meal.calories ? meal.caloriesHigh : undefined,
               ...(edit.date ? { date: edit.date } : {}),
-              ...(edit.protein !== undefined ? { protein: edit.protein } : {}),
-              ...(edit.carbs !== undefined ? { carbs: edit.carbs } : {}),
-              ...(edit.fat !== undefined ? { fat: edit.fat } : {}),
+              // An emptied field arrives as undefined (see MealEditor); store it as
+              // 0 so clearing actually removes the value instead of keeping it.
+              protein: edit.protein ?? 0,
+              carbs: edit.carbs ?? 0,
+              fat: edit.fat ?? 0,
             }
           : meal,
       ),
