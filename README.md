@@ -37,6 +37,7 @@ MAX_UPLOAD_BYTES=10485760            # optional, 10 MiB by default
 HOST=127.0.0.1                       # optional, loopback by default
 RATE_LIMIT_MAX_REQUESTS=10           # optional, scans per client per window
 RATE_LIMIT_WINDOW_MS=60000           # optional, rate-limit window in ms
+RATE_LIMIT_MAX_SCANS_PER_DAY=50      # optional, scans per client per rolling day
 ```
 
 ## Run it
@@ -57,7 +58,7 @@ Where the app looks for the service:
 - iOS simulator and web: `http://localhost:3001`.
 - A physical phone: set `EXPO_PUBLIC_API_URL=http://<your-computer-ip>:3001` before `npm start`, because the phone cannot reach your `localhost`, and start the service with `HOST=0.0.0.0` so it accepts connections from the network.
 
-The service listens on `127.0.0.1` unless `HOST` says otherwise, so by default only this machine can reach it. `/analyze` has no authentication and spends your Gemini quota on every call, which is why exposing it is an explicit opt-in: use `HOST=0.0.0.0` (or one interface address) only on a network you trust, and never on a public one. The startup log warns when the bound address is not loopback. `/analyze` also accepts only 10 requests per minute from one client address and answers `429` with a `Retry-After` header beyond that, so a LAN client cannot drain the model quota; tune it with `RATE_LIMIT_MAX_REQUESTS` and `RATE_LIMIT_WINDOW_MS`.
+The service listens on `127.0.0.1` unless `HOST` says otherwise, so by default only this machine can reach it. `/analyze` has no authentication and spends your Gemini quota on every call, which is why exposing it is an explicit opt-in: use `HOST=0.0.0.0` (or one interface address) only on a network you trust, and never on a public one. The startup log warns when the bound address is not loopback. `/analyze` also accepts only 10 requests per minute from one client address and answers `429` with a `Retry-After` header beyond that, so a LAN client cannot drain the model quota. A second budget caps one client at 50 scans per rolling 24 hours, which is what stops a slow burn across a day; tune them with `RATE_LIMIT_MAX_REQUESTS`, `RATE_LIMIT_WINDOW_MS` and `RATE_LIMIT_MAX_SCANS_PER_DAY`.
 
 The app needs the camera (or photo library) permission. On a machine without a real camera you can boot an Android emulator with a still image as its camera; `AGENTS.md` has the exact command used here.
 
@@ -67,10 +68,10 @@ The app needs the camera (or photo library) permission. On a machine without a r
 npm test
 ```
 
-27 `node:test` cases that need no API key and no network:
+29 `node:test` cases that need no API key and no network:
 
 - `server/items.test.mjs` — duplicate merging, the condiment fold, and the head-word guard that keeps `Ketchup Chips` a dish while folding `Ketchup`.
-- `server/rate-limit.test.mjs` — the scan window: the allowed count, the wait the oldest slot imposes, the window sliding rather than resetting in blocks, per-client budgets, and the one-second floor on `Retry-After`.
+- `server/rate-limit.test.mjs` — the scan limits: the allowed count, the wait the oldest slot imposes, the window sliding rather than resetting in blocks, per-client budgets, the one-second floor on `Retry-After`, and the daily cap holding even when the minute budget is free.
 - `src/nutrition.test.mts` — the range, midpoint and portion scaling together, the midpoint fallback for items without a range, a range clipped at the per-entry ceiling, and a portion that must be refused.
 
 ## The analysis endpoint

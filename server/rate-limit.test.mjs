@@ -40,7 +40,7 @@ test('reports when the oldest scan leaves the window', () => {
 
   // The refusal waits for the t = 0 scan, not for the newest one.
   limiter.at(25);
-  assert.deepEqual(limiter.take(), { allowed: false, retryAfterSeconds: 35 });
+  assert.deepEqual(limiter.take(), { allowed: false, reason: 'window', retryAfterSeconds: 35 });
 });
 
 test('slides the window instead of resetting it in blocks', () => {
@@ -73,5 +73,33 @@ test('never asks for a fraction of a second', () => {
 
   // 100 ms left rounds up to one second rather than to zero.
   limiter.at(59.9);
-  assert.deepEqual(limiter.take(), { allowed: false, retryAfterSeconds: 1 });
+  assert.deepEqual(limiter.take(), { allowed: false, reason: 'window', retryAfterSeconds: 1 });
+});
+
+test('caps the day even when the burst window is free', () => {
+  const limiter = limiterAt(0, { maxRequestsPerDay: 3 });
+
+  limiter.take(); // t = 0
+  limiter.at(120);
+  limiter.take();
+  limiter.at(240);
+  limiter.take();
+
+  // Nothing is left in the minute window, but the day is spent.
+  limiter.at(360);
+  assert.deepEqual(limiter.take(), { allowed: false, reason: 'day', retryAfterSeconds: 86_040 });
+});
+
+test('frees the day budget once the oldest scan is a day old', () => {
+  const limiter = limiterAt(0, { maxRequestsPerDay: 2 });
+
+  limiter.take(); // t = 0
+  limiter.at(600);
+  limiter.take();
+
+  limiter.at(700);
+  assert.equal(limiter.take().allowed, false);
+
+  limiter.at(86_401); // the t = 0 scan is older than the day window now
+  assert.equal(limiter.take().allowed, true);
 });

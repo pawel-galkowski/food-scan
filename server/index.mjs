@@ -54,15 +54,19 @@ const ANALYSIS_PROMPT =
 const takeScanSlot = createScanLimiter({
   windowMs: Number(process.env.RATE_LIMIT_WINDOW_MS || 60_000),
   maxRequests: Number(process.env.RATE_LIMIT_MAX_REQUESTS || 10),
+  maxRequestsPerDay: Number(process.env.RATE_LIMIT_MAX_SCANS_PER_DAY || 50),
 });
 
 /** Refuses a scan before the upload is parsed, so a flood costs no memory. */
 function limitScans(request, response, next) {
-  const { allowed, retryAfterSeconds } = takeScanSlot(request.ip ?? 'unknown');
+  const { allowed, reason, retryAfterSeconds } = takeScanSlot(request.ip ?? 'unknown');
   if (!allowed) {
     response.set('Retry-After', String(retryAfterSeconds));
     return response.status(429).json({
-      error: `Too many scans from this device. Try again in ${retryAfterSeconds} seconds.`,
+      error:
+        reason === 'day'
+          ? `Daily scan limit reached for this device. Try again in ${retryAfterSeconds} seconds.`
+          : `Too many scans from this device. Try again in ${retryAfterSeconds} seconds.`,
     });
   }
 

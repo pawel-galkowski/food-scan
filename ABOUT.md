@@ -68,7 +68,7 @@ Two stored keys, both versioned: `food-scan:meals:v1` and `food-scan:goal:v1`. T
 ## From photo to entry
 
 1. **Capture.** Camera or library, then the OS crop step at 4:3, quality 0.8.
-2. **Upload.** `POST /analyze` as multipart `photo`, with an abort after 25 s. A per-client limit (10 scans per minute by default) answers `429` with `Retry-After` before the upload is even parsed, so one client cannot drain the model quota.
+2. **Upload.** `POST /analyze` as multipart `photo`, with an abort after 25 s. A per-client limit (10 scans per minute and 50 per rolling day by default) answers `429` with `Retry-After` before the upload is even parsed, so one client cannot drain the model quota — neither in a burst nor with a slow burn across a day.
 3. **Vision.** The server sends the image plus a prompt asking for one item per distinct food, condiments counted inside the dish they come with, and a realistic range per item. A response schema (`name`, `minCalories`, `maxCalories`, `ingredients`, `confidence`, all required) keeps the reply machine-readable.
 4. **Plate rules (server).** `normalizeItems` clamps each bound into the shared range, drops items without a usable name or range, keeps at most six, merges duplicate dishes, then folds condiments. The result is what the app is offered.
 5. **Drafting (app).** `normalizeEstimate` re-checks the same shape on the app side, orders each pair low/high, and computes the midpoint.
@@ -116,7 +116,7 @@ The palette lives in `src/theme.ts` (ink, cream, mint, amber, green), and every 
 `npm test` runs three suites with `node:test`, no network and no API key:
 
 - `server/items.test.mjs` — clamping, dropping, duplicate merging (including the fries case that must stay split), condiment folding into the largest dish only, the head-word guard, the size ceiling, and the per-meal ceiling.
-- `server/rate-limit.test.mjs` — the scan window against a controlled clock: how many scans a client gets, the wait it is told to take, the window sliding rather than resetting in blocks, and one client never blocking another.
+- `server/rate-limit.test.mjs` — the scan window against a controlled clock: how many scans a client gets, the wait it is told to take, the window sliding rather than resetting in blocks, the daily cap holding after the minute budget frees up, and one client never blocking another.
 - `src/nutrition.test.mts` — range, midpoint and portion scaling together at 2x and 0.5x, the midpoint fallback when an item has no range, the clipped high end, and a portion that must be refused.
 
 There is no test for the scan screen itself; the flows were checked by hand on an emulator, and `NEXT-STEPS.md` records what that covered.

@@ -9,7 +9,7 @@ Status notes and a backlog for the multi-food plate feature. Nothing here is com
 - Ranges are persisted on the meal (`caloriesLow` / `caloriesHigh`) and the editor shows "Photo estimate: X–Y kcal…". Typing a calorie count drops the range, because the user's number replaces the estimate.
 - Portion scaling lives in `scaleEstimate`, which scales the range together with the midpoint (regression fixed after a 2x scan saved 1x with doubled calories). A range bound that scaling pushes past the per-entry ceiling is clipped to 5,000 kcal instead of being dropped, so a large portion still shows a range.
 - Small condiments are folded into the largest dish in two places: a prompt clause, and the deterministic `foldCondiments` in `server/items.mjs` (the item's head word must be the condiment and its max ≤ 100 kcal, so "Ketchup" folds while "Ketchup Chips" and "French Fries with Ketchup" stay dishes). Calories still count, no extra entry appears.
-- Verified: `node --check server/*.mjs`, `npm test` (27 cases over the merge, condiment, portion and scan-limit rules), `npx tsc --noEmit`, live `/analyze` on a burger plate and a salmon plate, and emulator scans at 1x and 2x.
+- Verified: `node --check server/*.mjs`, `npm test` (29 cases over the merge, condiment, portion and scan-limit rules), `npx tsc --noEmit`, live `/analyze` on a burger plate and a salmon plate, and emulator scans at 1x and 2x.
 
 ## Work left
 
