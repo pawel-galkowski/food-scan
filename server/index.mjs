@@ -71,6 +71,8 @@ function limitScans(request, response, next) {
     response.set('Retry-After', String(retryAfterSeconds));
     return response.status(429).json({
       error: `${SCAN_REFUSALS[reason]} Try again in ${retryAfterSeconds} seconds.`,
+      // The app words the limit from these two fields instead of guessing from prose.
+      reason,
     });
   }
 

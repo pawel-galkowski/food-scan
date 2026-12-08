@@ -90,7 +90,7 @@ POST /analyze        multipart/form-data, field name: photo
         ] }
 ```
 
-The reply is constrained by a response schema, so the model cannot answer with prose. Failures are explicit: `400` for a missing photo, `500` when `GEMINI_API_KEY` is not configured, `502` when the vision service or the estimate is unusable, and `429` when one client exceeds the scan limit. Uploaded photos are held in memory for the request and are never written to disk.
+The reply is constrained by a response schema, so the model cannot answer with prose. Failures are explicit: `400` for a missing photo, `500` when `GEMINI_API_KEY` is not configured, `502` when the vision service or the estimate is unusable, and `429` when one client exceeds the scan limit. That `429` body also names the budget in `reason` (`window` or `day`), and the app words it as a scan limit with the wait from `Retry-After` instead of showing a generic error. Uploaded photos are held in memory for the request and are never written to disk.
 
 ## Project layout
 
@@ -99,6 +99,7 @@ App.tsx                     root component: tabs, meal state, persistence, edito
 index.ts                    Expo entry point
 
 src/api.ts                  base URL of the analysis service
+src/scan-limit.ts           wording for a refused scan and its Retry-After
 src/nutrition.ts            calorie, portion and estimate rules
 src/storage.ts              AsyncStorage read/write with record validation
 src/stats.ts                per-day totals and period averages

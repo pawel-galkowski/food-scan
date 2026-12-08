@@ -68,7 +68,7 @@ Two stored keys, both versioned: `food-scan:meals:v1` and `food-scan:goal:v1`. T
 ## From photo to entry
 
 1. **Capture.** Camera or library, then the OS crop step at 4:3, quality 0.8.
-2. **Upload.** `POST /analyze` as multipart `photo`, with an abort after 25 s. A per-client limit (10 scans per minute and 50 per rolling day by default) answers `429` with `Retry-After` before the upload is even parsed, so one client cannot drain the model quota — neither in a burst nor with a slow burn across a day.
+2. **Upload.** `POST /analyze` as multipart `photo`, with an abort after 25 s. A per-client limit (10 scans per minute and 50 per rolling day by default) answers `429` with `Retry-After` before the upload is even parsed, so one client cannot drain the model quota — neither in a burst nor with a slow burn across a day. The body names the budget that ran out, so the app can say "daily scan limit reached" or "scanning too fast" with the real wait instead of a generic failure.
 3. **Vision.** The server sends the image plus a prompt asking for one item per distinct food, condiments counted inside the dish they come with, and a realistic range per item. A response schema (`name`, `minCalories`, `maxCalories`, `ingredients`, `confidence`, all required) keeps the reply machine-readable.
 4. **Plate rules (server).** `normalizeItems` clamps each bound into the shared range, drops items without a usable name or range, keeps at most six, merges duplicate dishes, then folds condiments. The result is what the app is offered.
 5. **Drafting (app).** `normalizeEstimate` re-checks the same shape on the app side, orders each pair low/high, and computes the midpoint.

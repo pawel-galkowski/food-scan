@@ -7,6 +7,7 @@ import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'rea
 import { apiUrl } from '../api';
 import { toDayKey } from '../date';
 import { MAX_MEAL_CALORIES, normalizeEstimate, scaleEstimate, stepPortion } from '../nutrition';
+import { scanLimitFrom } from '../scan-limit';
 import { colors } from '../theme';
 import type { Meal, MealDraft } from '../types';
 
@@ -61,6 +62,14 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
       formData.append('photo', new File(uri));
       const response = await fetch(`${apiUrl}/analyze`, { method: 'POST', body: formData, signal: controller.signal });
       const payload: unknown = await response.json();
+      // A scan limit is not a failure to explain away: say which limit it was
+      // and how long the wait is, in words rather than raw seconds.
+      if (response.status === 429) {
+        setSelectedPhoto(null);
+        const limit = scanLimitFrom(response.headers.get('Retry-After'), payload);
+        Alert.alert(limit.title, limit.message);
+        return;
+      }
       if (!response.ok) {
         const message = (payload as { error?: string }).error;
         throw new Error(message || 'The food analysis failed.');
