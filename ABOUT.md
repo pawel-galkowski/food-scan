@@ -68,7 +68,7 @@ Two stored keys, both versioned: `food-scan:meals:v1` and `food-scan:goal:v1`. T
 ## From photo to entry
 
 1. **Capture.** Camera or library, then the OS crop step at 4:3, quality 0.8.
-2. **Upload.** `POST /analyze` as multipart `photo`, with an abort after 25 s.
+2. **Upload.** `POST /analyze` as multipart `photo`, with an abort after 25 s. A per-client limit (10 scans per minute by default) answers `429` with `Retry-After` before the upload is even parsed, so one client cannot drain the model quota.
 3. **Vision.** The server sends the image plus a prompt asking for one item per distinct food, condiments counted inside the dish they come with, and a realistic range per item. A response schema (`name`, `minCalories`, `maxCalories`, `ingredients`, `confidence`, all required) keeps the reply machine-readable.
 4. **Plate rules (server).** `normalizeItems` clamps each bound into the shared range, drops items without a usable name or range, keeps at most six, merges duplicate dishes, then folds condiments. The result is what the app is offered.
 5. **Drafting (app).** `normalizeEstimate` re-checks the same shape on the app side, orders each pair low/high, and computes the midpoint.
@@ -83,7 +83,7 @@ Point 5 exists because the app trusts no network response, and point 7 because n
 
 **Ranges.** Each item is ordered low/high and saved with the rounded midpoint as `calories`.
 
-**Portions.** `stepPortion` moves in half steps and stops at 0.5 and 3. `scaleEstimate` scales the midpoint and both range bounds by the portion; if the scaled midpoint passes the per-entry ceiling it returns `null` and the screen explains how much the portion would have been. A range bound that scaling pushes past the ceiling is **clipped at 5,000 instead of dropped**, so a large 2x entry still shows a range (`4,400–5,000`) rather than losing its high end entirely.
+**Portions.** `stepPortion` moves in half steps and stops at 0.5 and 3. `scaleEstimate` scales the midpoint and both range bounds by the portion; if the scaled midpoint passes the per-entry ceiling it returns `null` and the screen explains how much the portion would have been. A range bound that scaling pushes past the ceiling is **clipped at 5,000 instead of dropped**, so a large 2x entry still shows a range (`4,400–5,000`) rather than losing its high end entirely. The scan card renders the same bounds through `scaleEstimate`, so the preview and the saved entry read alike.
 
 **Editing.** A hand-typed calorie count replaces the estimate, so the range is cleared — the user's number is no longer the middle of a model range. Leaving the number untouched keeps the range, and the editor says so: "Photo estimate: 4,400–5,000 kcal. The saved total is the middle of that range."
 
@@ -123,7 +123,6 @@ There is no test for the scan screen itself; the flows were checked by hand on a
 ## Known limitations
 
 - **Naming is unstable.** The same photo has come back as different foods on different runs. What is deterministic is the split, the merge, the fold and the scaling.
-- **The card and the entry can disagree at the ceiling.** `rangeLabel` in the scan screen scales the bounds itself, so it can print `4,400–5,200` where the saved entry is clipped to `4,400–5,000`.
 - **No retry on a busy model.** A 503-style answer becomes an alert, and the user takes the photo again.
 - **The log is per device.** Clearing app data clears the log; there is no export yet.
 

@@ -34,6 +34,9 @@ GEMINI_API_KEY=your-key-here
 GEMINI_MODEL=gemini-3.5-flash-lite   # optional, this is the default
 PORT=3001                            # optional
 MAX_UPLOAD_BYTES=10485760            # optional, 10 MiB by default
+HOST=127.0.0.1                       # optional, loopback by default
+RATE_LIMIT_MAX_REQUESTS=10           # optional, scans per client per window
+RATE_LIMIT_WINDOW_MS=60000           # optional, rate-limit window in ms
 ```
 
 ## Run it
@@ -52,7 +55,9 @@ Where the app looks for the service:
 
 - Android emulator: `http://10.0.2.2:3001` (the emulator's alias for the host).
 - iOS simulator and web: `http://localhost:3001`.
-- A physical phone: set `EXPO_PUBLIC_API_URL=http://<your-computer-ip>:3001` before `npm start`, because the phone cannot reach your `localhost`.
+- A physical phone: set `EXPO_PUBLIC_API_URL=http://<your-computer-ip>:3001` before `npm start`, because the phone cannot reach your `localhost`, and start the service with `HOST=0.0.0.0` so it accepts connections from the network.
+
+The service listens on `127.0.0.1` unless `HOST` says otherwise, so by default only this machine can reach it. `/analyze` has no authentication and spends your Gemini quota on every call, which is why exposing it is an explicit opt-in: use `HOST=0.0.0.0` (or one interface address) only on a network you trust, and never on a public one. The startup log warns when the bound address is not loopback. `/analyze` also accepts only 10 requests per minute from one client address and answers `429` with a `Retry-After` header beyond that, so a LAN client cannot drain the model quota; tune it with `RATE_LIMIT_MAX_REQUESTS` and `RATE_LIMIT_WINDOW_MS`.
 
 The app needs the camera (or photo library) permission. On a machine without a real camera you can boot an Android emulator with a still image as its camera; `AGENTS.md` has the exact command used here.
 
@@ -83,7 +88,7 @@ POST /analyze        multipart/form-data, field name: photo
         ] }
 ```
 
-The reply is constrained by a response schema, so the model cannot answer with prose. Failures are explicit: `400` for a missing photo, `500` when `GEMINI_API_KEY` is not configured, `502` when the vision service or the estimate is unusable. Uploaded photos are held in memory for the request and are never written to disk.
+The reply is constrained by a response schema, so the model cannot answer with prose. Failures are explicit: `400` for a missing photo, `500` when `GEMINI_API_KEY` is not configured, `502` when the vision service or the estimate is unusable, and `429` when one client exceeds the scan limit. Uploaded photos are held in memory for the request and are never written to disk.
 
 ## Project layout
 
@@ -129,7 +134,6 @@ App-only limits: portions 0.5x – 3x in half steps, daily goal 500 – 10,000 k
 ## Known gaps
 
 - Identification is not stable: the same photo can come back as different foods on different runs. The splitting, merging and scaling rules are deterministic; the naming is not.
-- The result card prints the raw scaled range, so a 2x portion can read `4,400–5,200` there while the saved entry is clipped to `4,400–5,000`.
 - The endpoint occasionally answers `503`-style errors when the model is busy; the app surfaces the message but does not retry automatically.
 
 `ABOUT.md` explains why the rules are what they are, and `NEXT-STEPS.md` lists what is still open.

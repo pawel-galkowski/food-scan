@@ -16,10 +16,14 @@ const ANALYZE_TIMEOUT_MS = 25_000;
 
 const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
-/** The scanned estimate as a "from - to" range, scaled to the chosen portions. */
+/** The scanned estimate as a "from - to" range, scaled to the chosen portions —
+ * the exact bounds the saved entry keeps, so the card cannot promise a range the
+ * log will not show. A portion too large to store keeps its raw numbers, which is
+ * what the warning on "Add" explains. */
 const rangeLabel = (item: MealDraft, portion: number) => {
-  const low = Math.round((item.caloriesLow ?? item.calories) * portion);
-  const high = Math.round((item.caloriesHigh ?? item.calories) * portion);
+  const scaled = scaleEstimate(item, portion);
+  const low = scaled?.caloriesLow ?? Math.round((item.caloriesLow ?? item.calories) * portion);
+  const high = scaled?.caloriesHigh ?? Math.round((item.caloriesHigh ?? item.calories) * portion);
   return `${low.toLocaleString()}–${high.toLocaleString()} kcal`;
 };
 
