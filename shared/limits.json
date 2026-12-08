@@ -1,0 +1,5 @@
+{
+  "minMealCalories": 1,
+  "maxMealCalories": 5000,
+  "maxItemsPerScan": 6
+}

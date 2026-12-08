@@ -3,10 +3,17 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "dotenv": "^17.2.2",
     "expo": "~57.0.23",
+    "expo-file-system": "~57.0.7",
+    "expo-image-picker": "~57.0.18",
     "expo-status-bar": "~57.0.1",
+    "express": "^5.1.0",
+    "multer": "^2.0.2",
     "react": "19.2.3",
-    "react-native": "0.86.3"
+    "react-native": "0.86.3",
+    "react-native-safe-area-context": "~5.7.0"
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
@@ -14,6 +21,8 @@
   },
   "scripts": {
     "start": "expo start",
+    "server": "node server/index.mjs",
+    "test": "node --test server/items.test.mjs src/nutrition.test.mts",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web"

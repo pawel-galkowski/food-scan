@@ -1,0 +1,141 @@
+# food-scan
+
+A small Expo app that turns a photo of a meal into calorie entries, plus the Express service that does the vision analysis.
+
+Take a photo, the server names every food on the plate with a calorie range, and the app logs one entry per food against a daily goal. A calendar tab keeps the month in view.
+
+Estimates are approximate by nature: the app is a convenience for keeping a food log, not a medical or dietary instrument.
+
+## What it does
+
+- **One entry per food.** A burger and fries arrive as two items with their own ranges, instead of one blended number.
+- **Ranges, not false precision.** Every scanned food carries a low/high range (for example 500–700 kcal); the saved entry keeps the middle of that range and the range itself as context.
+- **Portions that scale honestly.** A 2x portion doubles the range together with the midpoint, so the entry cannot claim two portions at one portion's calories. Portions run in half steps from 0.5x to 3x.
+- **Plate clean-up on the server.** Names that describe the same dish are merged rather than summed, and small condiments (ketchup, sauces, dips) are folded into the dish they came with, so a smear of sauce is counted but never becomes its own row.
+- **A daily goal and a calendar.** Today's intake against the goal, then a month grid, a selected-week bar chart with averages, and the meals of any day, all editable and removable.
+- **Local only.** The log lives in the device's AsyncStorage. No account, no sync, no analytics.
+
+## Requirements
+
+- Node.js 20 or newer (developed on Node 24)
+- The Expo tooling for SDK 57 (`npx expo`) and Expo Go on a phone, or an emulator/simulator
+- A Google Gemini API key for the analysis service
+
+## Setup
+
+```bash
+npm install
+```
+
+Create a `.env` file in the project root (it is gitignored, alongside `.env*.local`):
+
+```bash
+GEMINI_API_KEY=your-key-here
+GEMINI_MODEL=gemini-3.5-flash-lite   # optional, this is the default
+PORT=3001                            # optional
+MAX_UPLOAD_BYTES=10485760            # optional, 10 MiB by default
+```
+
+## Run it
+
+Two processes: the analysis service and the app.
+
+```bash
+# terminal 1 - the analysis service
+npm run server          # or: PORT=3001 node server/index.mjs
+
+# terminal 2 - the app
+npm start               # then press a for Android, i for iOS
+```
+
+Where the app looks for the service:
+
+- Android emulator: `http://10.0.2.2:3001` (the emulator's alias for the host).
+- iOS simulator and web: `http://localhost:3001`.
+- A physical phone: set `EXPO_PUBLIC_API_URL=http://<your-computer-ip>:3001` before `npm start`, because the phone cannot reach your `localhost`.
+
+The app needs the camera (or photo library) permission. On a machine without a real camera you can boot an Android emulator with a still image as its camera; `AGENTS.md` has the exact command used here.
+
+## Tests
+
+```bash
+npm test
+```
+
+22 `node:test` cases that need no API key and no network:
+
+- `server/items.test.mjs` — duplicate merging, the condiment fold, and the head-word guard that keeps `Ketchup Chips` a dish while folding `Ketchup`.
+- `src/nutrition.test.mts` — the range, midpoint and portion scaling together, the midpoint fallback for items without a range, a range clipped at the per-entry ceiling, and a portion that must be refused.
+
+## The analysis endpoint
+
+```
+GET  /health
+     -> { "ok": true }
+
+POST /analyze        multipart/form-data, field name: photo
+     -> { "items": [
+            { "name": "Cheeseburger",
+              "minCalories": 500,
+              "maxCalories": 700,
+              "ingredients": ["bun", "beef", "cheese"],
+              "confidence": 0.82 }
+        ] }
+```
+
+The reply is constrained by a response schema, so the model cannot answer with prose. Failures are explicit: `400` for a missing photo, `500` when `GEMINI_API_KEY` is not configured, `502` when the vision service or the estimate is unusable. Uploaded photos are held in memory for the request and are never written to disk.
+
+## Project layout
+
+```
+App.tsx                     root component: tabs, meal state, persistence, editors
+index.ts                    Expo entry point
+
+src/api.ts                  base URL of the analysis service
+src/nutrition.ts            calorie, portion and estimate rules
+src/storage.ts              AsyncStorage read/write with record validation
+src/stats.ts                per-day totals and period averages
+src/date.ts                 day keys, week and month grids, date labels
+src/theme.ts                palette
+src/types.ts                Meal, MealDraft, MealEdit, Tab
+src/screens/ScanScreen.tsx      scan, estimate card, portion stepper, today's log
+src/screens/CalendarScreen.tsx  month grid, week bars, day list, period totals
+src/components/SheetModal.tsx   shared bottom-sheet chrome for the editors
+src/components/MealEditor.tsx   rename, fix calories, set portions
+src/components/GoalEditor.tsx   daily goal
+
+server/index.mjs            Express API and the Gemini request
+server/items.mjs            normalizeItems: merge duplicates, fold condiments
+server/items.test.mjs       unit tests for those rules
+
+shared/limits.json          calorie ceiling and item count, read by both sides
+
+AGENTS.md                   notes for working on this repo (Expo version, emulator)
+ABOUT.md                    how the app works end to end
+NEXT-STEPS.md               status and backlog
+```
+
+## Limits
+
+`shared/limits.json` keeps the app and the service on the same numbers:
+
+| Limit | Value |
+| --- | --- |
+| Calories per entry | 1 – 5,000 kcal |
+| Foods per scan | 6 |
+
+App-only limits: portions 0.5x – 3x in half steps, daily goal 500 – 10,000 kcal (default 2,200).
+
+## Known gaps
+
+- Identification is not stable: the same photo can come back as different foods on different runs. The splitting, merging and scaling rules are deterministic; the naming is not.
+- The result card prints the raw scaled range, so a 2x portion can read `4,400–5,200` there while the saved entry is clipped to `4,400–5,000`.
+- The endpoint occasionally answers `503`-style errors when the model is busy; the app surfaces the message but does not retry automatically.
+
+`ABOUT.md` explains why the rules are what they are, and `NEXT-STEPS.md` lists what is still open.
+
+## License
+
+[PolyForm Strict 1.0.0](./LICENSE) — source-available, not open source.
+
+You may read this code and run it for personal, hobby, study or other non-commercial purposes, and use it as an end user would. You may **not** redistribute it, publish it as your own app, or make changes and new works based on it. The software comes with no warranty.
