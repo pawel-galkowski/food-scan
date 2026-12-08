@@ -58,10 +58,22 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
     // Give up instead of leaving the screen on "Estimating calories..." when the server is unreachable.
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), ANALYZE_TIMEOUT_MS);
+    // Tracks whether the request never reached the server, as opposed to the
+    // server answering with an error we can quote back to the user.
+    let unreachable = false;
     try {
       const formData = new FormData();
       formData.append('photo', new File(uri));
-      const response = await fetch(`${apiUrl}/analyze`, { method: 'POST', body: formData, signal: controller.signal });
+      let response: Response;
+      try {
+        response = await fetch(`${apiUrl}/analyze`, { method: 'POST', body: formData, signal: controller.signal });
+      } catch {
+        // fetch itself threw: no HTTP response came back (server down, no
+        // network, or the request was aborted). Surface this as a plain
+        // sentence instead of leaking the raw exception text.
+        unreachable = true;
+        throw new Error('unreachable');
+      }
       const payload: unknown = await response.json();
       // A scan limit is not a failure to explain away: say which limit it was
       // and how long the wait is, in words rather than raw seconds.
@@ -83,18 +95,17 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
       setSelectedPhoto(null);
       // A failed scan ends at a dead end otherwise; the typed entry is the way
       // out, so it sits in the alert instead of only on the panel behind it.
-      Alert.alert(
-        'Could not analyze photo',
-        controller.signal.aborted
-          ? `The analysis server did not respond within ${ANALYZE_TIMEOUT_MS / 1000} seconds. Check that it is running and try again.`
+      const message = controller.signal.aborted
+        ? `The analysis server did not respond within ${ANALYZE_TIMEOUT_MS / 1000} seconds. Check that it is running and try again.`
+        : unreachable
+          ? 'The analysis server could not be reached. Check that it is running and try again.'
           : error instanceof Error
             ? error.message
-            : 'Check that the analysis server is running.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Add by hand', onPress: onAddManual },
-        ],
-      );
+            : 'Check that the analysis server is running.';
+      Alert.alert('Could not analyze photo', message, [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Add by hand', onPress: onAddManual },
+      ]);
     } finally {
       clearTimeout(timeoutId);
       setIsAnalyzing(false);
