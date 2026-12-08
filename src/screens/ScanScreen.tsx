@@ -58,32 +58,23 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
     // Give up instead of leaving the screen on "Estimating calories..." when the server is unreachable.
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), ANALYZE_TIMEOUT_MS);
-    // Tracks whether the request never reached the server, as opposed to the
-    // server answering with an error we can quote back to the user.
-    let unreachable = false;
+    // Stays undefined when fetch itself throws, which is how we tell a network
+    // failure apart from a response carrying a (readable) error message.
+    let response: Response | undefined;
     try {
       const formData = new FormData();
       formData.append('photo', new File(uri));
-      let response: Response;
-      try {
-        response = await fetch(`${apiUrl}/analyze`, { method: 'POST', body: formData, signal: controller.signal });
-      } catch {
-        // fetch itself threw: no HTTP response came back (server down, no
-        // network, or the request was aborted). Surface this as a plain
-        // sentence instead of leaking the raw exception text.
-        unreachable = true;
-        throw new Error('unreachable');
-      }
-      const payload: unknown = await response.json();
+      response = await fetch(`${apiUrl}/analyze`, { method: 'POST', body: formData, signal: controller.signal });
+      const payload: unknown = await response!.json();
       // A scan limit is not a failure to explain away: say which limit it was
       // and how long the wait is, in words rather than raw seconds.
-      if (response.status === 429) {
+      if (response!.status === 429) {
         setSelectedPhoto(null);
-        const limit = scanLimitFrom(response.headers.get('Retry-After'), payload);
+        const limit = scanLimitFrom(response!.headers.get('Retry-After'), payload);
         Alert.alert(limit.title, limit.message);
         return;
       }
-      if (!response.ok) {
+      if (!response!.ok) {
         const message = (payload as { error?: string }).error;
         throw new Error(message || 'The food analysis failed.');
       }
@@ -95,13 +86,14 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
       setSelectedPhoto(null);
       // A failed scan ends at a dead end otherwise; the typed entry is the way
       // out, so it sits in the alert instead of only on the panel behind it.
-      const message = controller.signal.aborted
-        ? `The analysis server did not respond within ${ANALYZE_TIMEOUT_MS / 1000} seconds. Check that it is running and try again.`
-        : unreachable
-          ? 'The analysis server could not be reached. Check that it is running and try again.'
-          : error instanceof Error
-            ? error.message
-            : 'Check that the analysis server is running.';
+      const message =
+        controller.signal.aborted
+          ? `The analysis server did not respond within ${ANALYZE_TIMEOUT_MS / 1000} seconds. Check that it is running and try again.`
+          : response === undefined
+            ? 'The analysis server could not be reached. Check that it is running and try again.'
+            : error instanceof Error
+              ? error.message
+              : 'Check that the analysis server is running.';
       Alert.alert('Could not analyze photo', message, [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Add by hand', onPress: onAddManual },
