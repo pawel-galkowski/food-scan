@@ -27,6 +27,9 @@ function Root() {
   const [isEditingGoal, setIsEditingGoal] = useState(false);
   /** The meal sheet: 'new' for a typed entry, a saved meal to edit, null when closed. */
   const [mealSheet, setMealSheet] = useState<Meal | 'new' | null>(null);
+  /** The stored log could not be read; saying so keeps the empty screen from
+   * claiming that nothing was logged. */
+  const [logUnreadable, setLogUnreadable] = useState(false);
   const persistedRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -39,8 +42,10 @@ function Root() {
       })
       .catch((error) => {
         if (!active) return;
-        // Never let a failed read turn into an empty write that wipes the log.
+        // Never let a failed read turn into an empty write that wipes the log,
+        // and never let it pass for a log with nothing in it either.
         persistedRef.current = '[]';
+        setLogUnreadable(true);
         console.warn('Could not read the meal log', error);
       })
       .finally(() => {
@@ -187,6 +192,13 @@ function Root() {
           />
         ) : null}
 
+        {logUnreadable ? (
+          <Text style={styles.logWarning}>
+            Your saved meal log could not be read, so earlier meals are not shown. A copy of the unreadable data was
+            set aside, and new entries save as usual.
+          </Text>
+        ) : null}
+
         <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
           {tabs.map((item) => {
             const isActive = item.key === tab;
@@ -220,6 +232,18 @@ const styles = StyleSheet.create({
   sheet: { flex: 1, backgroundColor: colors.cream, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden' },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
   loadingText: { color: colors.muted, fontSize: 13, fontWeight: '600' },
+  logWarning: {
+    marginHorizontal: 16,
+    marginBottom: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: '#F7E7D6',
+    color: '#8A4B22',
+    fontSize: 11,
+    lineHeight: 16,
+    fontWeight: '600',
+  },
   tabBar: {
     flexDirection: 'row',
     paddingTop: 10,

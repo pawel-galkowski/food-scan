@@ -22,7 +22,7 @@
   "scripts": {
     "start": "expo start",
     "server": "node server/index.mjs",
-    "test": "node --test server/items.test.mjs server/rate-limit.test.mjs src/nutrition.test.mts src/scan-limit.test.mts",
+    "test": "node --test server/items.test.mjs server/rate-limit.test.mjs src/nutrition.test.mts src/scan-limit.test.mts src/meal-log.test.mts",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web"

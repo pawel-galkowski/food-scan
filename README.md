@@ -10,11 +10,11 @@ Estimates are approximate by nature: the app is a convenience for keeping a food
 
 - **One entry per food.** A burger and fries arrive as two items with their own ranges, instead of one blended number.
 - **Ranges, not false precision.** Every scanned food carries a low/high range (for example 500–700 kcal); the saved entry keeps the middle of that range and the range itself as context.
-- **A way in without a photo.** "Add without a photo" takes a name and a calorie count straight into today's log, so a spent scan limit or a server that is down does not cost the day's entry.
+- **A way in without a photo.** "Add without a photo" takes a name and a calorie count straight into today's log, so a spent scan limit or a server that is down does not cost the day's entry. The alert after a failed scan offers the same button, so a dead end becomes a typed entry instead of a re-shoot.
 - **Portions that scale honestly.** A 2x portion doubles the range together with the midpoint, so the entry cannot claim two portions at one portion's calories. Portions run in half steps from 0.5x to 3x.
 - **Plate clean-up on the server.** Names that describe the same dish are merged rather than summed, and small condiments (ketchup, sauces, dips) are folded into the dish they came with, so a smear of sauce is counted but never becomes its own row.
 - **A daily goal and a calendar.** Today's intake against the goal, then a month grid, a selected-week bar chart with averages, and the meals of any day, all editable and removable.
-- **Local only.** The log lives in the device's AsyncStorage. No account, no sync, no analytics.
+- **Local only.** The log lives in the device's AsyncStorage. No account, no sync, no analytics. A stored log that cannot be read is reported and copied aside rather than shown as an empty day.
 
 ## Requirements
 
@@ -69,12 +69,13 @@ The app needs the camera (or photo library) permission. On a machine without a r
 npm test
 ```
 
-37 `node:test` cases that need no API key and no network:
+42 `node:test` cases that need no API key and no network:
 
 - `server/items.test.mjs` — duplicate merging, the condiment fold, and the head-word guard that keeps `Ketchup Chips` a dish while folding `Ketchup`.
 - `server/rate-limit.test.mjs` — the scan limits: the allowed count, the wait the oldest slot imposes, the window sliding rather than resetting in blocks, per-client budgets, the one-second floor on `Retry-After`, and the daily cap holding even when the minute budget is free.
 - `src/nutrition.test.mts` — the range, midpoint and portion scaling together, the midpoint fallback for items without a range, a range clipped at the per-entry ceiling, and a portion that must be refused.
 - `src/scan-limit.test.mts` — the wait wording from seconds through hours to a full day, the alert built from `Retry-After` plus the server's `reason`, and the fallback when either is missing.
+- `src/meal-log.test.mts` — reading the stored log back, the portion default for meals saved before portions existed, and an unreadable value thrown as an error instead of returned as an empty log, while single bad records are still dropped.
 
 ## The analysis endpoint
 
@@ -103,7 +104,8 @@ index.ts                    Expo entry point
 src/api.ts                  base URL of the analysis service
 src/scan-limit.ts           wording for a refused scan and its Retry-After
 src/nutrition.ts            calorie, portion and estimate rules
-src/storage.ts              AsyncStorage read/write with record validation
+src/storage.ts              AsyncStorage read/write, sets an unreadable log aside
+src/meal-log.ts             parses the stored log, rejects corrupt records
 src/stats.ts                per-day totals and period averages
 src/date.ts                 day keys, week and month grids, date labels
 src/theme.ts                palette
@@ -142,6 +144,7 @@ App-only limits: portions 0.5x – 3x in half steps, daily goal 500 – 10,000 k
 
 - Identification is not stable: the same photo can come back as different foods on different runs. The splitting, merging and scaling rules are deterministic; the naming is not.
 - The endpoint occasionally answers `503`-style errors when the model is busy; the app surfaces the message but does not retry automatically.
+- A stored log that is not valid JSON cannot be repaired in the app: it is copied to `food-scan:meals:v1:unreadable` and the visible log starts empty.
 
 `ABOUT.md` explains why the rules are what they are, and `NEXT-STEPS.md` lists what is still open.
 

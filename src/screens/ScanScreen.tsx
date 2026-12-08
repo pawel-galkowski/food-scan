@@ -81,6 +81,8 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
       setAnalysis(items);
     } catch (error) {
       setSelectedPhoto(null);
+      // A failed scan ends at a dead end otherwise; the typed entry is the way
+      // out, so it sits in the alert instead of only on the panel behind it.
       Alert.alert(
         'Could not analyze photo',
         controller.signal.aborted
@@ -88,6 +90,10 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
           : error instanceof Error
             ? error.message
             : 'Check that the analysis server is running.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Add by hand', onPress: onAddManual },
+        ],
       );
     } finally {
       clearTimeout(timeoutId);

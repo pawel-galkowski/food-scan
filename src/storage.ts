@@ -1,58 +1,27 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { normalizeCalories, normalizePortion } from './nutrition';
+import { parseMealLog } from './meal-log';
 import type { Meal } from './types';
 
 const MEALS_KEY = 'food-scan:meals:v1';
-const DAY_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
-/** Meals stored before portions existed have no portion field at all. */
-type StoredMeal = Omit<Meal, 'portion'> & { portion?: unknown };
-
-/** A day key must name a real calendar day, so 2026-02-31 is rejected instead of
- * being silently rolled over to March and lost from every month grid. */
-function isRealDayKey(value: string): boolean {
-  if (!DAY_KEY_PATTERN.test(value)) return false;
-
-  const [year, month, day] = value.split('-').map(Number);
-  const parsed = new Date(year, month - 1, day);
-  return parsed.getFullYear() === year && parsed.getMonth() === month - 1 && parsed.getDate() === day;
-}
-
-/** Stored meals must survive a round trip through normalizeCalories and carry a
- * real day key and timestamp, so corrupt records never reach the calendar totals. */
-function isStoredMeal(value: unknown): value is StoredMeal {
-  if (typeof value !== 'object' || value === null) return false;
-
-  const meal = value as Partial<Meal>;
-  return (
-    typeof meal.id === 'string' &&
-    typeof meal.name === 'string' &&
-    meal.name.trim().length > 0 &&
-    typeof meal.calories === 'number' &&
-    normalizeCalories(meal.calories) === meal.calories &&
-    typeof meal.date === 'string' &&
-    isRealDayKey(meal.date) &&
-    typeof meal.createdAt === 'string' &&
-    !Number.isNaN(Date.parse(meal.createdAt)) &&
-    Array.isArray(meal.ingredients) &&
-    meal.ingredients.every((item) => typeof item === 'string') &&
-    typeof meal.confidence === 'number' &&
-    Number.isFinite(meal.confidence)
-  );
-}
+/** Where a stored value that could not be parsed is copied, so the next save does
+ * not destroy the only copy of a log the user may still recover by hand. */
+const UNREADABLE_KEY = 'food-scan:meals:v1:unreadable';
 
 export async function loadMeals(): Promise<Meal[]> {
   const raw = await AsyncStorage.getItem(MEALS_KEY);
   if (!raw) return [];
 
-  const parsed: unknown = JSON.parse(raw);
-  if (!Array.isArray(parsed)) return [];
-
-  return parsed
-    .filter(isStoredMeal)
-    .map((meal) => ({ ...meal, portion: normalizePortion(meal.portion) ?? 1 }))
-    .sort((first, second) => first.createdAt.localeCompare(second.createdAt));
+  try {
+    return parseMealLog(raw);
+  } catch (error) {
+    // Rethrow instead of returning []: an unreadable log must not pass for a day
+    // on which nothing was eaten.
+    await AsyncStorage.setItem(UNREADABLE_KEY, raw).catch((storeError) =>
+      console.warn('Could not set aside the unreadable meal log', storeError),
+    );
+    throw error;
+  }
 }
 
 export async function saveMeals(meals: Meal[]): Promise<void> {

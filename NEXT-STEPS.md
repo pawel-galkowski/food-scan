@@ -7,10 +7,11 @@ Status notes and a backlog for the multi-food plate feature. Nothing here is com
 - `POST /analyze` returns `{ items: [{ name, minCalories, maxCalories, ingredients, confidence }] }` via a `responseSchema`, so the model cannot answer with free-form prose.
 - The app shows one card per food with its range, and "Add N items to today's log" creates one entry per item at the range midpoint (`normalizeEstimate`).
 - Ranges are persisted on the meal (`caloriesLow` / `caloriesHigh`) and the editor shows "Photo estimate: X–Y kcal…". Typing a calorie count drops the range, because the user's number replaces the estimate.
-- A meal can be logged without a photo ("Add without a photo" on the scan panel, reusing `MealEditor` with no meal passed in), so a spent scan limit, an unreachable server or a missing camera still leaves a usable log. Typed entries carry no range and no estimate confidence.
+- A meal can be logged without a photo ("Add without a photo" on the scan panel, reusing `MealEditor` with no meal passed in), so a spent scan limit, an unreachable server or a missing camera still leaves a usable log. Typed entries carry no range and no estimate confidence. The alert after a failed scan offers the same button.
+- A stored log that cannot be parsed is no longer read as an empty one: `parseMealLog` in `src/meal-log.ts` throws, `loadMeals` copies the raw value to `food-scan:meals:v1:unreadable` and rethrows, and the root component shows a notice instead of a blank day.
 - Portion scaling lives in `scaleEstimate`, which scales the range together with the midpoint (regression fixed after a 2x scan saved 1x with doubled calories). A range bound that scaling pushes past the per-entry ceiling is clipped to 5,000 kcal instead of being dropped, so a large portion still shows a range.
 - Small condiments are folded into the largest dish in two places: a prompt clause, and the deterministic `foldCondiments` in `server/items.mjs` (the item's head word must be the condiment and its max ≤ 100 kcal, so "Ketchup" folds while "Ketchup Chips" and "French Fries with Ketchup" stay dishes). Calories still count, no extra entry appears.
-- Verified: `node --check server/*.mjs`, `npm test` (37 cases over the merge, condiment, portion, scan-limit and limit-message rules), `npx tsc --noEmit`, live `/analyze` on a burger plate and a salmon plate, and emulator scans at 1x and 2x.
+- Verified: `node --check server/*.mjs`, `npm test` (42 cases over the merge, condiment, portion, scan-limit, limit-message and stored-log rules), `npx tsc --noEmit`, live `/analyze` on a burger plate and a salmon plate, and emulator scans at 1x and 2x.
 
 ## Work left
 
