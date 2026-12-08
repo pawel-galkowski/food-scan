@@ -204,7 +204,7 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
           </Pressable>
         </View>
         {/* The log stays reachable when a scan is not: limit spent, server down, no camera. */}
-        <Pressable style={styles.manualButton} onPress={onAddManual} accessibilityRole="button" accessibilityLabel="Add a meal without a photo">
+        <Pressable style={styles.manualButton} onPress={onAddManual} accessibilityRole="button">
           <Text style={styles.manualButtonText}>Add without a photo</Text>
         </Pressable>
       </View>

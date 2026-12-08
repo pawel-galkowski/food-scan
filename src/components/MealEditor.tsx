@@ -29,6 +29,20 @@ export function MealEditor({ meal, onCancel, onSave }: MealEditorProps) {
   const scannedLow = meal?.caloriesLow;
   const scannedHigh = meal?.caloriesHigh;
 
+  const copy = isNew
+    ? {
+        eyebrow: 'MANUAL ENTRY',
+        title: 'Add a meal by hand',
+        description: "No photo needed: name the meal and type the calories. It joins today's log like a scan.",
+        confirmLabel: "Add to today's log",
+      }
+    : {
+        eyebrow: 'EDIT MEAL',
+        title: 'Change this entry',
+        description: 'Calories are the total for this entry; the portion count just records how much you ate.',
+        confirmLabel: 'Save changes',
+      };
+
   const save = () => {
     const trimmed = name.trim();
     if (trimmed.length === 0) {
@@ -44,15 +58,8 @@ export function MealEditor({ meal, onCancel, onSave }: MealEditorProps) {
 
   return (
     <SheetModal
-      eyebrow={isNew ? 'MANUAL ENTRY' : 'EDIT MEAL'}
-      title={isNew ? 'Add a meal by hand' : 'Change this entry'}
-      description={
-        isNew
-          ? "No photo needed: name the meal and type the calories. It joins today's log like a scan."
-          : 'Calories are the total for this entry; the portion count just records how much you ate.'
-      }
+      {...copy}
       error={error}
-      confirmLabel={isNew ? "Add to today's log" : 'Save changes'}
       onCancel={onCancel}
       onConfirm={save}
     >

@@ -25,8 +25,8 @@ function Root() {
   const [tab, setTab] = useState<Tab>('scan');
   const [dailyGoal, setDailyGoal] = useState(DEFAULT_DAILY_GOAL);
   const [isEditingGoal, setIsEditingGoal] = useState(false);
-  const [editingMeal, setEditingMeal] = useState<Meal | null>(null);
-  const [isAddingMeal, setIsAddingMeal] = useState(false);
+  /** The meal sheet: 'new' for a typed entry, a saved meal to edit, null when closed. */
+  const [mealSheet, setMealSheet] = useState<Meal | 'new' | null>(null);
   const persistedRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -100,13 +100,11 @@ function Root() {
     setMeals((current) => [...current, ...usable]);
   };
 
-  /** A typed meal is a plain draft: no photo range to keep and no model estimate
-   * behind the number, so it is stored as certain as the user made it. */
+  /** A typed meal has no photo range and no model estimate behind its calories.
+   * Confidence is only shown for a fresh scan; 1 keeps a typed entry out of any
+   * low-confidence filtering later, while the stored record still needs a number. */
   const addMealByHand = (edit: MealEdit) => {
-    addMeals([
-      { name: edit.name, calories: edit.calories, portion: edit.portion, ingredients: [], confidence: 1 },
-    ]);
-    setIsAddingMeal(false);
+    addMeals([{ ...edit, ingredients: [], confidence: 1 }]);
   };
 
   const removeMeal = (id: string) => {
@@ -134,7 +132,6 @@ function Root() {
           : meal,
       ),
     );
-    setEditingMeal(null);
   };
 
   const updateGoal = (goal: number) => {
@@ -154,16 +151,16 @@ function Root() {
               dailyGoal={dailyGoal}
               onAddMeals={addMeals}
               onRemoveMeal={removeMeal}
-              onEditMeal={setEditingMeal}
+              onEditMeal={setMealSheet}
               onEditGoal={() => setIsEditingGoal(true)}
-              onAddManual={() => setIsAddingMeal(true)}
+              onAddManual={() => setMealSheet('new')}
             />
           ) : (
             <CalendarScreen
               meals={meals}
               dailyGoal={dailyGoal}
               onRemoveMeal={removeMeal}
-              onEditMeal={setEditingMeal}
+              onEditMeal={setMealSheet}
               onEditGoal={() => setIsEditingGoal(true)}
             />
           )
@@ -178,13 +175,15 @@ function Root() {
           <GoalEditor goal={dailyGoal} onCancel={() => setIsEditingGoal(false)} onSave={updateGoal} />
         ) : null}
 
-        {isAddingMeal ? <MealEditor onCancel={() => setIsAddingMeal(false)} onSave={addMealByHand} /> : null}
-
-        {editingMeal ? (
+        {mealSheet ? (
           <MealEditor
-            meal={editingMeal}
-            onCancel={() => setEditingMeal(null)}
-            onSave={(edit) => editMeal(editingMeal.id, edit)}
+            meal={mealSheet === 'new' ? undefined : mealSheet}
+            onCancel={() => setMealSheet(null)}
+            onSave={(edit) => {
+              if (mealSheet === 'new') addMealByHand(edit);
+              else editMeal(mealSheet.id, edit);
+              setMealSheet(null);
+            }}
           />
         ) : null}
 
