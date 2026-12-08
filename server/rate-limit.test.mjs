@@ -5,9 +5,9 @@ import test from 'node:test';
 
 import { createScanLimiter } from './rate-limit.mjs';
 
-/** A limiter whose clock the test controls, in seconds. */
-function limiterAt(startSeconds = 0, options = {}) {
-  let clock = startSeconds * 1000;
+/** A limiter whose clock the test controls, in seconds from zero. */
+function limiterAt(options = {}) {
+  let clock = 0;
   const take = createScanLimiter({
     windowMs: 60_000,
     maxRequests: 2,
@@ -68,7 +68,7 @@ test('counts each client separately', () => {
 });
 
 test('never asks for a fraction of a second', () => {
-  const limiter = limiterAt(0, { maxRequests: 1 });
+  const limiter = limiterAt({ maxRequests: 1 });
   limiter.take(); // t = 0
 
   // 100 ms left rounds up to one second rather than to zero.
@@ -77,7 +77,7 @@ test('never asks for a fraction of a second', () => {
 });
 
 test('caps the day even when the burst window is free', () => {
-  const limiter = limiterAt(0, { maxRequestsPerDay: 3 });
+  const limiter = limiterAt({ maxRequestsPerDay: 3 });
 
   limiter.take(); // t = 0
   limiter.at(120);
@@ -91,7 +91,7 @@ test('caps the day even when the burst window is free', () => {
 });
 
 test('frees the day budget once the oldest scan is a day old', () => {
-  const limiter = limiterAt(0, { maxRequestsPerDay: 2 });
+  const limiter = limiterAt({ maxRequestsPerDay: 2 });
 
   limiter.take(); // t = 0
   limiter.at(600);

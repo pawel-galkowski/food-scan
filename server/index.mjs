@@ -57,16 +57,20 @@ const takeScanSlot = createScanLimiter({
   maxRequestsPerDay: Number(process.env.RATE_LIMIT_MAX_SCANS_PER_DAY || 50),
 });
 
+// A refusal names the budget it hit, so a client is not told to wait a minute
+// when the day is already gone.
+const SCAN_REFUSALS = {
+  day: 'Daily scan limit reached for this device.',
+  window: 'Too many scans from this device.',
+};
+
 /** Refuses a scan before the upload is parsed, so a flood costs no memory. */
 function limitScans(request, response, next) {
   const { allowed, reason, retryAfterSeconds } = takeScanSlot(request.ip ?? 'unknown');
   if (!allowed) {
     response.set('Retry-After', String(retryAfterSeconds));
     return response.status(429).json({
-      error:
-        reason === 'day'
-          ? `Daily scan limit reached for this device. Try again in ${retryAfterSeconds} seconds.`
-          : `Too many scans from this device. Try again in ${retryAfterSeconds} seconds.`,
+      error: `${SCAN_REFUSALS[reason]} Try again in ${retryAfterSeconds} seconds.`,
     });
   }
 

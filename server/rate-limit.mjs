@@ -3,7 +3,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** How long until the oldest slot leaves its window, in whole seconds. */
 const waitFor = (oldest, windowMs, at) => Math.max(1, Math.ceil((oldest + windowMs - at) / 1000));
 
-/** A scan limiter with two budgets per client: a short burst window and a day cap.
+/** A scan limiter with two budgets per client: a short window and a rolling day.
  *
  * The day cap is what stops a slow burn: ten scans a minute forever is still a
  * drained quota, while fifty in a rolling day is a realistic ceiling for one
@@ -14,7 +14,6 @@ const waitFor = (oldest, windowMs, at) => Math.max(1, Math.ceil((oldest + window
 export function createScanLimiter({
   windowMs = 60_000,
   maxRequests = 10,
-  dayMs = DAY_MS,
   maxRequestsPerDay = 50,
   now = Date.now,
 } = {}) {
@@ -23,22 +22,21 @@ export function createScanLimiter({
   /** Records a request from this client, or reports which budget refused it. */
   return function takeScanSlot(client) {
     const at = now();
-    const dayStart = at - dayMs;
+    const dayStart = at - DAY_MS;
     const history = (requestsByClient.get(client) ?? []).filter((time) => time > dayStart);
+    requestsByClient.set(client, history);
 
+    // Two budgets over one history: the window catches a flood, the day a slow
+    // burn. The window is checked first because it is the shorter wait.
     const withinWindow = history.filter((time) => time > at - windowMs);
     if (withinWindow.length >= maxRequests) {
-      requestsByClient.set(client, history);
       return { allowed: false, reason: 'window', retryAfterSeconds: waitFor(withinWindow[0], windowMs, at) };
     }
-
     if (history.length >= maxRequestsPerDay) {
-      requestsByClient.set(client, history);
-      return { allowed: false, reason: 'day', retryAfterSeconds: waitFor(history[0], dayMs, at) };
+      return { allowed: false, reason: 'day', retryAfterSeconds: waitFor(history[0], DAY_MS, at) };
     }
 
     history.push(at);
-    requestsByClient.set(client, history);
 
     // Forget clients that have gone quiet, so the map cannot grow without bound.
     if (requestsByClient.size > 500) {
