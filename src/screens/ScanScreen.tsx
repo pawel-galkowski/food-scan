@@ -229,7 +229,9 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
           <Text style={styles.cardLabel}>
             {analysis.length === 1 ? 'LIVE ESTIMATE' : `LIVE ESTIMATE · ${analysis.length} FOODS`}
           </Text>
-          {analysis.map((item, index) => (
+          {analysis.map((item, index) => {
+            const scaled = scaleEstimate(item, portion);
+            return (
             <View style={styles.resultItem} key={`${item.name}-${index}`}>
               <View style={styles.resultHeading}>
                 <View style={styles.resultNameWrap}>
@@ -242,12 +244,13 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
                 {item.ingredients.length > 0 ? ` · ${item.ingredients.join(', ')}` : ''}
               </Text>
               <Text style={styles.resultMacros}>
-                {(scaleEstimate(item, portion)?.protein ?? item.protein ?? 0)}g protein ·{' '}
-                {(scaleEstimate(item, portion)?.carbs ?? item.carbs ?? 0)}g carbs ·{' '}
-                {(scaleEstimate(item, portion)?.fat ?? item.fat ?? 0)}g fat
+                {(scaled?.protein ?? item.protein ?? 0)}g protein ·{' '}
+                {(scaled?.carbs ?? item.carbs ?? 0)}g carbs ·{' '}
+                {(scaled?.fat ?? item.fat ?? 0)}g fat
               </Text>
             </View>
-          ))}
+            );
+          })}
           <View style={styles.portionRow}>
             <Text style={styles.portionLabel}>Portions</Text>
             <View style={styles.stepper}>

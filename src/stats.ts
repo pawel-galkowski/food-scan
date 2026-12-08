@@ -25,13 +25,11 @@ export type Macros = { protein: number; carbs: number; fat: number };
 export function macrosByDay(meals: Meal[]): Record<string, Macros> {
   return meals.reduce<Record<string, Macros>>((totals, meal) => {
     // Defensive: a non-finite macro must never poison a day total.
-    const protein = Number.isFinite(meal.protein) ? (meal.protein as number) : 0;
-    const carbs = Number.isFinite(meal.carbs) ? (meal.carbs as number) : 0;
-    const fat = Number.isFinite(meal.fat) ? (meal.fat as number) : 0;
+    const safe = (value: number | undefined) => (Number.isFinite(value) ? Math.max(0, value as number) : 0);
     const entry = totals[meal.date] ?? { protein: 0, carbs: 0, fat: 0 };
-    entry.protein += Math.max(0, protein);
-    entry.carbs += Math.max(0, carbs);
-    entry.fat += Math.max(0, fat);
+    entry.protein += safe(meal.protein);
+    entry.carbs += safe(meal.carbs);
+    entry.fat += safe(meal.fat);
     totals[meal.date] = entry;
     return totals;
   }, {});
