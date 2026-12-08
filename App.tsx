@@ -90,7 +90,7 @@ function Root() {
           name,
           calories,
           portion: normalizePortion(draft.portion) ?? 1,
-          date: toDayKey(now),
+          date: draft.date ?? toDayKey(now),
           createdAt: now.toISOString(),
           ingredients: draft.ingredients,
           confidence: draft.confidence,
@@ -109,7 +109,7 @@ function Root() {
    * Confidence is only shown for a fresh scan; 1 keeps a typed entry out of any
    * low-confidence filtering later, while the stored record still needs a number. */
   const addMealByHand = (edit: MealEdit) => {
-    addMeals([{ ...edit, ingredients: [], confidence: 1 }]);
+    addMeals([{ ...edit, ingredients: [], confidence: 1, date: edit.date }]);
   };
 
   const removeMeal = (id: string) => {
@@ -133,6 +133,7 @@ function Root() {
               // A hand-typed calorie count replaces the scanned range instead of sitting inside it.
               caloriesLow: calories === meal.calories ? meal.caloriesLow : undefined,
               caloriesHigh: calories === meal.calories ? meal.caloriesHigh : undefined,
+              ...(edit.date ? { date: edit.date } : {}),
             }
           : meal,
       ),

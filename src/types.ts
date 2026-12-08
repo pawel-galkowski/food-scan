@@ -16,9 +16,9 @@ export type Meal = {
   confidence: number;
 };
 
-export type MealDraft = Omit<Meal, 'id' | 'date' | 'createdAt'>;
+export type MealDraft = Omit<Meal, 'id' | 'createdAt' | 'date'> & { date?: string };
 
 /** The fields a saved meal can be edited without scanning it again. */
-export type MealEdit = Pick<Meal, 'name' | 'calories' | 'portion'>;
+export type MealEdit = Pick<Meal, 'name' | 'calories' | 'portion'> & { date?: string };
 
 export type Tab = 'scan' | 'calendar';

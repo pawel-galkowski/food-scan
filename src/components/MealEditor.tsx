@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 
+import { fromDayKey, toDayKey } from '../date';
 import { MAX_MEAL_CALORIES, normalizeCalories, stepPortion } from '../nutrition';
 import { colors } from '../theme';
 import type { Meal, MealEdit } from '../types';
@@ -22,6 +24,8 @@ export function MealEditor({ meal, onCancel, onSave }: MealEditorProps) {
   const [name, setName] = useState(meal?.name ?? '');
   const [calorieDraft, setCalorieDraft] = useState(meal ? String(meal.calories) : '');
   const [portion, setPortion] = useState(meal?.portion ?? 1);
+  const [date, setDate] = useState(meal ? fromDayKey(meal.date) : new Date());
+  const [showDatePicker, setShowDatePicker] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const calories = normalizeCalories(calorieDraft);
@@ -33,8 +37,8 @@ export function MealEditor({ meal, onCancel, onSave }: MealEditorProps) {
     ? {
         eyebrow: 'MANUAL ENTRY',
         title: 'Add a meal by hand',
-        description: "No photo needed: name the meal and type the calories. It joins today's log like a scan.",
-        confirmLabel: "Add to today's log",
+        description: "No photo needed: name the meal, type the calories and pick the day. It joins your log like a scan.",
+        confirmLabel: 'Add to log',
       }
     : {
         eyebrow: 'EDIT MEAL',
@@ -53,7 +57,7 @@ export function MealEditor({ meal, onCancel, onSave }: MealEditorProps) {
       setError(`Enter a whole number from 1 to ${MAX_MEAL_CALORIES.toLocaleString()} kcal.`);
       return;
     }
-    onSave({ name: trimmed, calories, portion });
+    onSave({ name: trimmed, calories, portion, ...(isNew ? { date: toDayKey(date) } : {}) });
   };
 
   return (
@@ -101,6 +105,40 @@ export function MealEditor({ meal, onCancel, onSave }: MealEditorProps) {
         </Text>
       ) : null}
 
+      {isNew ? (
+        <>
+          <Text style={fieldStyles.label}>Date</Text>
+          <Pressable
+            style={styles.dateButton}
+            onPress={() => setShowDatePicker(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Choose date"
+          >
+            <Text style={styles.dateText}>
+              {date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+            </Text>
+          </Pressable>
+          {showDatePicker ? (
+            <DateTimePicker
+              value={date}
+              mode="date"
+              display="default"
+              maximumDate={new Date()}
+              onValueChange={(event, selected) => {
+                if (selected) setDate(selected);
+                if (Platform.OS !== 'ios') setShowDatePicker(false);
+              }}
+              onDismiss={() => setShowDatePicker(false)}
+            />
+          ) : null}
+          {showDatePicker && Platform.OS === 'ios' ? (
+            <Pressable style={styles.doneButton} onPress={() => setShowDatePicker(false)}>
+              <Text style={styles.doneText}>Done</Text>
+            </Pressable>
+          ) : null}
+        </>
+      ) : null}
+
       <Text style={fieldStyles.label}>Portions</Text>
       <View style={styles.portionRow}>
         <Text style={styles.portionHint}>
@@ -133,6 +171,15 @@ export function MealEditor({ meal, onCancel, onSave }: MealEditorProps) {
 }
 
 const styles = StyleSheet.create({
+  dateButton: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  dateText: { color: colors.ink, fontSize: 16, fontWeight: '700' },
+  doneButton: { alignSelf: 'flex-end', paddingVertical: 6, paddingHorizontal: 12 },
+  doneText: { color: colors.green, fontSize: 13, fontWeight: '800' },
   portionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 34 },
   portionHint: { flex: 1, color: colors.muted, fontSize: 11, fontWeight: '600', paddingRight: 10 },
   rangeHint: { color: colors.muted, fontSize: 11, fontWeight: '600', lineHeight: 16, marginTop: 8 },
