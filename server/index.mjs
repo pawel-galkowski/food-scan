@@ -35,6 +35,9 @@ const analysisSchema = {
           name: { type: 'string' },
           minCalories: { type: 'number' },
           maxCalories: { type: 'number' },
+          protein: { type: 'number' },
+          carbs: { type: 'number' },
+          fat: { type: 'number' },
           ingredients: { type: 'array', items: { type: 'string' } },
           confidence: { type: 'number' },
         },
@@ -46,7 +49,7 @@ const analysisSchema = {
 };
 
 const ANALYSIS_PROMPT =
-  'Analyze this food photo. Return only JSON with an items array. Give every distinct main food on the plate its own item - a burger and fries are two items, never one blended estimate. Count small condiments such as ketchup, sauces, dips or dressings inside the dish they come with instead of listing them separately. Each item needs name (string), minCalories and maxCalories (numbers for the visible portion, a realistic range that covers portion-size and recipe uncertainty), ingredients (array of short strings) and confidence (number from 0 to 1). Be conservative: when the portion is unclear, widen the range instead of guessing.';
+  'Analyze this food photo. Return only JSON with an items array. Give every distinct main food on the plate its own item - a burger and fries are two items, never one blended estimate. Count small condiments such as ketchup, sauces, dips or dressings inside the dish they come with instead of listing them separately. Each item needs name (string), minCalories and maxCalories (numbers for the visible portion, a realistic range that covers portion-size and recipe uncertainty), protein, carbs and fat (numbers, grams of each macro for the visible portion), ingredients (array of short strings) and confidence (number from 0 to 1). Be conservative: when the portion is unclear, widen the range instead of guessing.';
 
 // /analyze spends the owner's Gemini quota on every call, so a client gets only
 // so many scans per window. The counting lives in rate-limit.mjs so it can be

@@ -92,6 +92,9 @@ function Root() {
           portion: normalizePortion(draft.portion) ?? 1,
           date: draft.date ?? toDayKey(now),
           createdAt: now.toISOString(),
+          protein: draft.protein ?? 0,
+          carbs: draft.carbs ?? 0,
+          fat: draft.fat ?? 0,
           ingredients: draft.ingredients,
           confidence: draft.confidence,
           // The scanned range is display metadata; the totals only use calories.
@@ -134,6 +137,9 @@ function Root() {
               caloriesLow: calories === meal.calories ? meal.caloriesLow : undefined,
               caloriesHigh: calories === meal.calories ? meal.caloriesHigh : undefined,
               ...(edit.date ? { date: edit.date } : {}),
+              ...(edit.protein !== undefined ? { protein: edit.protein } : {}),
+              ...(edit.carbs !== undefined ? { carbs: edit.carbs } : {}),
+              ...(edit.fat !== undefined ? { fat: edit.fat } : {}),
             }
           : meal,
       ),

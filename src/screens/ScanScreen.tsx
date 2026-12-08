@@ -9,6 +9,7 @@ import { toDayKey } from '../date';
 import { MAX_MEAL_CALORIES, normalizeEstimate, scaleEstimate, stepPortion } from '../nutrition';
 import { scanLimitFrom } from '../scan-limit';
 import { colors } from '../theme';
+import { macrosByDay } from '../stats';
 import type { Meal, MealDraft } from '../types';
 
 const greetingFor = (hour: number) => (hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening');
@@ -43,6 +44,7 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
   const todayKey = toDayKey(now);
   const todayMeals = meals.filter((meal) => meal.date === todayKey);
   const caloriesToday = todayMeals.reduce((total, meal) => total + meal.calories, 0);
+  const todayMacros = macrosByDay(meals)[todayKey] ?? { protein: 0, carbs: 0, fat: 0 };
   const remaining = Math.max(dailyGoal - caloriesToday, 0);
   const progress = Math.min(caloriesToday / dailyGoal, 1);
 
@@ -188,6 +190,9 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
             <Text style={styles.goalLink}>Goal {dailyGoal.toLocaleString()} kcal · Edit</Text>
           </Pressable>
         </View>
+        <Text style={styles.macroSummary}>
+          {todayMacros.protein}g protein · {todayMacros.carbs}g carbs · {todayMacros.fat}g fat
+        </Text>
       </View>
 
       <Text style={styles.sectionTitle}>Scan a meal</Text>
@@ -235,6 +240,11 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
               <Text style={styles.confidence}>
                 {Math.round(item.confidence * 100)}% confidence
                 {item.ingredients.length > 0 ? ` · ${item.ingredients.join(', ')}` : ''}
+              </Text>
+              <Text style={styles.resultMacros}>
+                {(scaleEstimate(item, portion)?.protein ?? item.protein ?? 0)}g protein ·{' '}
+                {(scaleEstimate(item, portion)?.carbs ?? item.carbs ?? 0)}g carbs ·{' '}
+                {(scaleEstimate(item, portion)?.fat ?? item.fat ?? 0)}g fat
               </Text>
             </View>
           ))}
@@ -288,6 +298,9 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
                 </Text>
                 <Text style={styles.entryDetail}>
                   {meal.portion === 1 ? timeLabel(meal.createdAt) : `${timeLabel(meal.createdAt)} · ${meal.portion}x`}
+                  {(meal.protein ?? 0) + (meal.carbs ?? 0) + (meal.fat ?? 0) > 0
+                    ? ` · ${meal.protein ?? 0}p ${meal.carbs ?? 0}c ${meal.fat ?? 0}f`
+                    : ''}
                 </Text>
               </View>
               <Text style={styles.entryCalories}>
@@ -332,6 +345,7 @@ const styles = StyleSheet.create({
   progressLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
   progressText: { color: '#9FB8A8', fontSize: 11, fontWeight: '600' },
   goalLink: { color: '#D8E7D7', fontSize: 11, fontWeight: '700', textDecorationLine: 'underline' },
+  macroSummary: { color: '#D8E7D7', fontSize: 11, fontWeight: '600', marginTop: 10 },
   sectionTitle: { color: colors.ink, fontSize: 19, fontWeight: '800', marginBottom: 12 },
   scanPanel: { backgroundColor: colors.surface, borderRadius: 18, padding: 16, marginBottom: 14 },
   cameraMark: { width: 52, height: 52, borderRadius: 16, backgroundColor: colors.mint, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
@@ -354,6 +368,7 @@ const styles = StyleSheet.create({
   resultName: { color: colors.ink, fontSize: 18, fontWeight: '800' },
   resultRange: { color: colors.amberDeep, fontSize: 16, fontWeight: '800' },
   confidence: { color: colors.muted, fontSize: 12, marginTop: 6 },
+  resultMacros: { color: colors.muted, fontSize: 11, marginTop: 4, fontWeight: '600' },
   portionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 17, paddingTop: 14, borderTopWidth: 1, borderTopColor: '#D5E1D3' },
   portionLabel: { color: colors.green, fontSize: 13, fontWeight: '700' },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 14 },

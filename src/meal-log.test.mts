@@ -61,3 +61,15 @@ test('drops records that would break the totals and keeps the good ones', () => 
     ['a'],
   );
 });
+
+test('defaults macros for entries stored before macros existed', () => {
+  const { protein, carbs, fat, ...withoutMacros } = stored as { protein?: number; carbs?: number; fat?: number; [key: string]: unknown };
+
+  const [meal] = parseMealLog(JSON.stringify([withoutMacros]));
+  assert.deepEqual([meal.protein, meal.carbs, meal.fat], [0, 0, 0]);
+});
+
+test('normalizes stored macros and drops unusable values to zero', () => {
+  const [meal] = parseMealLog(JSON.stringify([{ ...stored, protein: 12.4, carbs: -3, fat: 'abc' }]));
+  assert.deepEqual([meal.protein, meal.carbs, meal.fat], [12, 0, 0]);
+});

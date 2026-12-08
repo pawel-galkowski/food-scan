@@ -1,6 +1,6 @@
 // The explicit extension is what Node's type stripping needs to resolve this
 // module when the parser is tested directly from source.
-import { normalizeCalories, normalizePortion } from './nutrition.ts';
+import { normalizeCalories, normalizeMacro, normalizePortion } from './nutrition.ts';
 import type { Meal } from './types';
 
 const DAY_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -66,6 +66,13 @@ export function parseMealLog(raw: string): Meal[] {
 
   return parsed
     .filter(isStoredMeal)
-    .map((meal) => ({ ...meal, portion: normalizePortion(meal.portion) ?? 1 }))
+    .map((meal) => ({
+      ...meal,
+      portion: normalizePortion(meal.portion) ?? 1,
+      // Older entries predate macros; default them so the totals stay defined.
+      protein: normalizeMacro(meal.protein) ?? 0,
+      carbs: normalizeMacro(meal.carbs) ?? 0,
+      fat: normalizeMacro(meal.fat) ?? 0,
+    }))
     .sort((first, second) => first.createdAt.localeCompare(second.createdAt));
 }

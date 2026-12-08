@@ -12,7 +12,7 @@ import {
   toDayKey,
   weekDayKeys,
 } from '../date';
-import { caloriesByDay, periodStats } from '../stats';
+import { caloriesByDay, macrosByDay, periodStats } from '../stats';
 import { colors } from '../theme';
 import type { Meal } from '../types';
 
@@ -44,6 +44,7 @@ export function CalendarScreen({ meals, dailyGoal, onRemoveMeal, onEditMeal, onE
   const [visibleMonth, setVisibleMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
 
   const byDay = useMemo(() => caloriesByDay(meals), [meals]);
+  const macrosByDayMap = useMemo(() => macrosByDay(meals), [meals]);
   const monthDays = useMemo(() => dayKeysOfMonth(visibleMonth.getFullYear(), visibleMonth.getMonth()), [visibleMonth]);
   const monthStats = useMemo(() => periodStats(byDay, monthDays, todayKey), [byDay, monthDays, todayKey]);
   const monthWeeks = useMemo(() => buildMonthGrid(visibleMonth.getFullYear(), visibleMonth.getMonth()), [visibleMonth]);
@@ -58,6 +59,7 @@ export function CalendarScreen({ meals, dailyGoal, onRemoveMeal, onEditMeal, onE
     [meals, selectedDay],
   );
   const selectedTotal = byDay[selectedDay] ?? 0;
+  const selectedMacros = macrosByDayMap[selectedDay] ?? { protein: 0, carbs: 0, fat: 0 };
 
   const shiftMonth = (offset: number) => {
     const next = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + offset, 1);
@@ -218,6 +220,11 @@ export function CalendarScreen({ meals, dailyGoal, onRemoveMeal, onEditMeal, onE
           <Text style={styles.sectionTitle}>{dayLabel(selectedDay)}</Text>
           <Text style={styles.dayTotal}>{formatNumber(selectedTotal)} kcal</Text>
         </View>
+        {(selectedMacros.protein + selectedMacros.carbs + selectedMacros.fat) > 0 ? (
+          <Text style={styles.dayMacros}>
+            {selectedMacros.protein}g protein · {selectedMacros.carbs}g carbs · {selectedMacros.fat}g fat
+          </Text>
+        ) : null}
         {selectedMeals.length === 0 ? (
           <Text style={styles.emptyDay}>No meals logged on this day.</Text>
         ) : (
@@ -318,6 +325,7 @@ const styles = StyleSheet.create({
   dayCard: { backgroundColor: colors.surface, borderRadius: 18, padding: 16, marginBottom: 8 },
   sectionTitle: { color: colors.ink, fontSize: 15, fontWeight: '800', flex: 1, paddingRight: 8 },
   dayTotal: { color: colors.amberDeep, fontSize: 15, fontWeight: '800' },
+  dayMacros: { color: colors.muted, fontSize: 11, fontWeight: '600', marginBottom: 10 },
   emptyDay: { color: colors.muted, fontSize: 12, lineHeight: 18 },
   mealRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: colors.line },
   mealRowLast: { borderBottomWidth: 0, paddingBottom: 0 },
