@@ -26,6 +26,7 @@ function Root() {
   const [dailyGoal, setDailyGoal] = useState(DEFAULT_DAILY_GOAL);
   const [isEditingGoal, setIsEditingGoal] = useState(false);
   const [editingMeal, setEditingMeal] = useState<Meal | null>(null);
+  const [isAddingMeal, setIsAddingMeal] = useState(false);
   const persistedRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -99,6 +100,15 @@ function Root() {
     setMeals((current) => [...current, ...usable]);
   };
 
+  /** A typed meal is a plain draft: no photo range to keep and no model estimate
+   * behind the number, so it is stored as certain as the user made it. */
+  const addMealByHand = (edit: MealEdit) => {
+    addMeals([
+      { name: edit.name, calories: edit.calories, portion: edit.portion, ingredients: [], confidence: 1 },
+    ]);
+    setIsAddingMeal(false);
+  };
+
   const removeMeal = (id: string) => {
     setMeals((current) => current.filter((meal) => meal.id !== id));
   };
@@ -146,6 +156,7 @@ function Root() {
               onRemoveMeal={removeMeal}
               onEditMeal={setEditingMeal}
               onEditGoal={() => setIsEditingGoal(true)}
+              onAddManual={() => setIsAddingMeal(true)}
             />
           ) : (
             <CalendarScreen
@@ -166,6 +177,8 @@ function Root() {
         {isEditingGoal ? (
           <GoalEditor goal={dailyGoal} onCancel={() => setIsEditingGoal(false)} onSave={updateGoal} />
         ) : null}
+
+        {isAddingMeal ? <MealEditor onCancel={() => setIsAddingMeal(false)} onSave={addMealByHand} /> : null}
 
         {editingMeal ? (
           <MealEditor

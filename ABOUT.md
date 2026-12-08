@@ -105,9 +105,9 @@ The prompt asks the model to fold condiments itself, and it reliably does. The d
 
 One screen at a time behind a tab bar, on a cream sheet over a dark green base:
 
-- **Scan** — greeting and date, today's intake against the goal with a progress bar, the scan panel, the estimate card, today's log, a one-line disclaimer.
+- **Scan** — greeting and date, today's intake against the goal with a progress bar, the scan panel (with a photo-free entry next to the two photo buttons), the estimate card, today's log, a one-line disclaimer.
 - **Calendar** — month total and average, the month grid tinted by goal progress (light sand, sand, amber, dark orange past the goal), the selected week's bars, the selected day's meals, a note that averages cover started days only.
-- **Sheets** — `SheetModal` gives both editors the same dimmed backdrop, heading, fields, an inline error line and Cancel/confirm, so a validation message never loses the values being typed.
+- **Sheets** — `SheetModal` gives every editor the same dimmed backdrop, heading, fields, an inline error line and Cancel/confirm, so a validation message never loses the values being typed. `MealEditor` covers the photo-free entry too (no meal passed in), so a typed meal is validated exactly like an edited one.
 
 The palette lives in `src/theme.ts` (ink, cream, mint, amber, green), and every screen takes its colours from there.
 

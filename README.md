@@ -10,6 +10,7 @@ Estimates are approximate by nature: the app is a convenience for keeping a food
 
 - **One entry per food.** A burger and fries arrive as two items with their own ranges, instead of one blended number.
 - **Ranges, not false precision.** Every scanned food carries a low/high range (for example 500–700 kcal); the saved entry keeps the middle of that range and the range itself as context.
+- **A way in without a photo.** "Add without a photo" takes a name and a calorie count straight into today's log, so a spent scan limit or a server that is down does not cost the day's entry.
 - **Portions that scale honestly.** A 2x portion doubles the range together with the midpoint, so the entry cannot claim two portions at one portion's calories. Portions run in half steps from 0.5x to 3x.
 - **Plate clean-up on the server.** Names that describe the same dish are merged rather than summed, and small condiments (ketchup, sauces, dips) are folded into the dish they came with, so a smear of sauce is counted but never becomes its own row.
 - **A daily goal and a calendar.** Today's intake against the goal, then a month grid, a selected-week bar chart with averages, and the meals of any day, all editable and removable.
@@ -110,7 +111,7 @@ src/types.ts                Meal, MealDraft, MealEdit, Tab
 src/screens/ScanScreen.tsx      scan, estimate card, portion stepper, today's log
 src/screens/CalendarScreen.tsx  month grid, week bars, day list, period totals
 src/components/SheetModal.tsx   shared bottom-sheet chrome for the editors
-src/components/MealEditor.tsx   rename, fix calories, set portions
+src/components/MealEditor.tsx   add a meal by hand, rename, fix calories, set portions
 src/components/GoalEditor.tsx   daily goal
 
 server/index.mjs            Express API and the Gemini request

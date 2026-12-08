@@ -7,21 +7,27 @@ import type { Meal, MealEdit } from '../types';
 import { SheetModal, fieldStyles } from './SheetModal';
 
 type MealEditorProps = {
-  meal: Meal;
+  /** The saved entry being changed; omit it to log a meal typed by hand. */
+  meal?: Meal;
   onCancel: () => void;
   onSave: (edit: MealEdit) => void;
 };
 
 /** Renames a saved meal, fixes its calories and records how many portions it
- * covered, without scanning the photo again. */
+ * covered, without scanning the photo again. With no meal supplied it is the
+ * way to log a meal at all: a spent scan limit or an unreachable server should
+ * not cost the day's entry. */
 export function MealEditor({ meal, onCancel, onSave }: MealEditorProps) {
-  const [name, setName] = useState(meal.name);
-  const [calorieDraft, setCalorieDraft] = useState(String(meal.calories));
-  const [portion, setPortion] = useState(meal.portion);
+  const isNew = meal === undefined;
+  const [name, setName] = useState(meal?.name ?? '');
+  const [calorieDraft, setCalorieDraft] = useState(meal ? String(meal.calories) : '');
+  const [portion, setPortion] = useState(meal?.portion ?? 1);
   const [error, setError] = useState<string | null>(null);
 
   const calories = normalizeCalories(calorieDraft);
   const perPortion = calories === null ? null : Math.round(calories / portion);
+  const scannedLow = meal?.caloriesLow;
+  const scannedHigh = meal?.caloriesHigh;
 
   const save = () => {
     const trimmed = name.trim();
@@ -38,11 +44,15 @@ export function MealEditor({ meal, onCancel, onSave }: MealEditorProps) {
 
   return (
     <SheetModal
-      eyebrow="EDIT MEAL"
-      title="Change this entry"
-      description="Calories are the total for this entry; the portion count just records how much you ate."
+      eyebrow={isNew ? 'MANUAL ENTRY' : 'EDIT MEAL'}
+      title={isNew ? 'Add a meal by hand' : 'Change this entry'}
+      description={
+        isNew
+          ? "No photo needed: name the meal and type the calories. It joins today's log like a scan."
+          : 'Calories are the total for this entry; the portion count just records how much you ate.'
+      }
       error={error}
-      confirmLabel="Save changes"
+      confirmLabel={isNew ? "Add to today's log" : 'Save changes'}
       onCancel={onCancel}
       onConfirm={save}
     >
@@ -77,9 +87,9 @@ export function MealEditor({ meal, onCancel, onSave }: MealEditorProps) {
         />
         <Text style={fieldStyles.unit}>kcal</Text>
       </View>
-      {meal.caloriesLow !== undefined && meal.caloriesHigh !== undefined ? (
+      {scannedLow !== undefined && scannedHigh !== undefined ? (
         <Text style={styles.rangeHint}>
-          Photo estimate: {meal.caloriesLow.toLocaleString()}–{meal.caloriesHigh.toLocaleString()} kcal. The
+          Photo estimate: {scannedLow.toLocaleString()}–{scannedHigh.toLocaleString()} kcal. The
           saved total is the middle of that range.
         </Text>
       ) : null}

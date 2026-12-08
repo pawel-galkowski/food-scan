@@ -35,9 +35,10 @@ type ScanScreenProps = {
   onRemoveMeal: (id: string) => void;
   onEditMeal: (meal: Meal) => void;
   onEditGoal: () => void;
+  onAddManual: () => void;
 };
 
-export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditMeal, onEditGoal }: ScanScreenProps) {
+export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditMeal, onEditGoal, onAddManual }: ScanScreenProps) {
   const now = new Date();
   const todayKey = toDayKey(now);
   const todayMeals = meals.filter((meal) => meal.date === todayKey);
@@ -202,6 +203,10 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
             <Text style={styles.secondaryButtonText}>Choose photo</Text>
           </Pressable>
         </View>
+        {/* The log stays reachable when a scan is not: limit spent, server down, no camera. */}
+        <Pressable style={styles.manualButton} onPress={onAddManual} accessibilityRole="button" accessibilityLabel="Add a meal without a photo">
+          <Text style={styles.manualButtonText}>Add without a photo</Text>
+        </Pressable>
       </View>
 
       {analysis && !isAnalyzing && (
@@ -252,7 +257,7 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
 
       {todayMeals.length === 0 ? (
         <View style={styles.logEmpty}>
-          <Text style={styles.logEmptyText}>Nothing logged today yet. Scan a meal to start your daily total.</Text>
+          <Text style={styles.logEmptyText}>Nothing logged today yet. Scan a meal, or add one without a photo, to start your daily total.</Text>
         </View>
       ) : (
         <View style={styles.logList}>
@@ -330,6 +335,8 @@ const styles = StyleSheet.create({
   primaryButtonText: { color: colors.ink, fontWeight: '800', fontSize: 13 },
   secondaryButton: { backgroundColor: '#F1F3EE', paddingVertical: 12, paddingHorizontal: 12, borderRadius: 11, flex: 1, alignItems: 'center' },
   secondaryButtonText: { color: colors.green, fontWeight: '800', fontSize: 13 },
+  manualButton: { marginTop: 9, paddingVertical: 12, alignItems: 'center', borderRadius: 11, borderWidth: 1, borderColor: '#DDE3D9' },
+  manualButtonText: { color: colors.green, fontWeight: '800', fontSize: 13 },
   resultCard: { backgroundColor: colors.mint, borderRadius: 18, padding: 17, marginBottom: 26 },
   resultHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
   resultNameWrap: { flex: 1, paddingRight: 10 },
