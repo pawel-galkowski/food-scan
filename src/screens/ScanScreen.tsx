@@ -83,7 +83,7 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
       if (!items) throw new Error('The estimate came back without a usable calorie value. Try another photo.');
       setAnalysis(items);
     } catch (error) {
-      setSelectedPhoto(null);
+      // Keep the photo so the user can retry the same shot instead of starting over.
       // A failed scan ends at a dead end otherwise; the typed entry is the way
       // out, so it sits in the alert instead of only on the panel behind it.
       const message =
@@ -95,8 +95,9 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
               ? error.message
               : 'Check that the analysis server is running.';
       Alert.alert('Could not analyze photo', message, [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Add by hand', onPress: onAddManual },
+        { text: 'Cancel', style: 'cancel', onPress: () => setSelectedPhoto(null) },
+        { text: 'Add by hand', onPress: () => { setSelectedPhoto(null); onAddManual(); } },
+        { text: 'Retry', onPress: () => analyzePhoto(uri) },
       ]);
     } finally {
       clearTimeout(timeoutId);
