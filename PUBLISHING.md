@@ -92,10 +92,13 @@ The repository now enforces it: `app.config.js` stops a release build when `EXPO
 - [ ] Check the license before a public release. `LICENSE` is PolyForm Strict 1.0.0: it lets people read and run the code, but not redistribute it or publish their own version. That is fine for an app you publish yourself, and it stops others from shipping a copy.
 - [ ] Update `README.md` with the release steps and the real API URL variable, and drop the "nothing is committed" note from `NEXT-STEPS.md` now that the backlog is on the remote.
 
-## 5. Continuous integration and delivery
+## 5. Checks and delivery without GitHub Actions
 
-- [ ] Add the `EXPO_TOKEN` secret to the GitHub repository (Settings -> Secrets and variables -> Actions). Create the token at https://expo.dev/accounts/[account]/settings/access-tokens.
-- [ ] The `CI` workflow runs on every pull request and push to `main`: `npm ci`, `npm test`, `tsc --noEmit`, and a release-mode Expo config check.
-- [ ] The `EAS Build (Android preview)` workflow runs on pushes to `main` that touch app code, and on manual dispatch. It builds an Android APK with the `preview` profile.
+GitHub Actions is not used for this repository. Run the checks locally before you merge or build.
+
+- [ ] Run `npm test`.
+- [ ] Run `npx tsc --noEmit`.
+- [ ] Run `EXPO_PUBLIC_API_URL=https://food-scan-api.onrender.com NODE_ENV=production npx expo config --type public --json` to confirm the release config loads.
+- [ ] Build the Android APK by hand when needed: `eas build -p android --profile preview`.
 - [ ] Render deploys the analysis service automatically when `main` changes, because the service is connected to this repository. No extra step is needed.
-- [ ] Add `GEMINI_API_KEY` only in the Render dashboard, never in GitHub secrets or the repository.
+- [ ] Add `GEMINI_API_KEY` only in the Render dashboard, never in the repository.
