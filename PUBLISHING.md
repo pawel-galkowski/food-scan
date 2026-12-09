@@ -13,12 +13,16 @@ Check each provider's current limits before you rely on them: free tiers change.
 
 The phone cannot reach `localhost` or `10.0.2.2` once the app leaves your machine.
 
-- [ ] Deploy `server/index.mjs` to a host that gives a free HTTPS address. A small always-on Node container is the least work; free plans that sleep after idle minutes also work, at the cost of a slow first scan.
-- [ ] Set `GEMINI_API_KEY`, `PORT` and `HOST=0.0.0.0` as environment variables on the host, never in the repo.
-- [ ] Keep the scan limits on. They are the only guard on the Gemini quota.
-- [ ] Note the public URL, for example `https://food-scan-api.example.com`.
-- [ ] Check `GET /health` answers `{ "ok": true }` from a browser on the phone's network.
-- [ ] If the host sleeps, add a free uptime ping every 10 minutes so the first scan of the day is not slow.
+`render.yaml` in the repository is a Render blueprint: a free web service with HTTPS on `*.onrender.com`, `HOST=0.0.0.0` (the service must listen on every interface inside the container), and `GEMINI_API_KEY` marked `sync: false`, so Render asks for the value in the dashboard and it never goes into git.
+
+- [ ] Create a free Render account and connect the GitHub repository.
+- [ ] Choose **New > Blueprint**, pick `food-scan`, and apply `render.yaml`.
+- [ ] When Render asks for `GEMINI_API_KEY`, paste the key from the local `.env`. Do this in the dashboard only, never in the repository.
+- [ ] Wait for the first deploy, then open `https://<service-name>.onrender.com/health`. It must answer `{ "ok": true }`.
+- [ ] Keep the scan limits on (`RATE_LIMIT_MAX_REQUESTS`, `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX_SCANS_PER_DAY`). They are the only guard on the Gemini quota.
+- [ ] Free services sleep after about 15 idle minutes and wake in under a minute. The app's 25 second timeout covers the wake, and `HOST` is already set for you.
+- [ ] Write down the service URL. If the name is taken, Render adds a suffix; use the URL it shows.
+- [ ] If the cold start is annoying, add a free uptime ping every 10 minutes so the service stays awake.
 
 ## 2. Point the app at that address
 

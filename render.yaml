@@ -1,0 +1,25 @@
+# Render blueprint for the analysis service: a free web service with HTTPS on
+# *.onrender.com. The Gemini key is not in this file; Render asks for it once and
+# keeps it in the service's environment variables.
+#
+# Free services sleep after about 15 idle minutes, so the first scan of the day
+# takes a few seconds longer, which the app's 25 second timeout still covers.
+services:
+  - type: web
+    name: food-scan-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --omit=dev
+    startCommand: node server/index.mjs
+    healthCheckPath: /health
+    envVars:
+      # The service must listen on every interface inside the container, or
+      # Render cannot reach it. /analyze stays guarded by the scan limits.
+      - key: HOST
+        value: 0.0.0.0
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      # Set the value in the Render dashboard, never in the repository.
+      - key: GEMINI_API_KEY
+        sync: false
