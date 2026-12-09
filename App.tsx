@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BackupSheet } from './src/components/BackupSheet';
 import { GoalEditor } from './src/components/GoalEditor';
 import { MealEditor } from './src/components/MealEditor';
 import { toDayKey } from './src/date';
@@ -25,6 +26,8 @@ function Root() {
   const [tab, setTab] = useState<Tab>('scan');
   const [dailyGoal, setDailyGoal] = useState(DEFAULT_DAILY_GOAL);
   const [isEditingGoal, setIsEditingGoal] = useState(false);
+  /** The backup sheet: export the log to a file, or restore one. */
+  const [isBackingUp, setIsBackingUp] = useState(false);
   /** The meal sheet: 'new' for a typed entry, a saved meal to edit, null when closed. */
   const [mealSheet, setMealSheet] = useState<Meal | 'new' | null>(null);
   /** The stored log could not be read; saying so keeps the empty screen from
@@ -168,6 +171,7 @@ function Root() {
               onEditMeal={setMealSheet}
               onEditGoal={() => setIsEditingGoal(true)}
               onAddManual={() => setMealSheet('new')}
+              onBackUp={() => setIsBackingUp(true)}
             />
           ) : (
             <CalendarScreen
@@ -187,6 +191,10 @@ function Root() {
 
         {isEditingGoal ? (
           <GoalEditor goal={dailyGoal} onCancel={() => setIsEditingGoal(false)} onSave={updateGoal} />
+        ) : null}
+
+        {isBackingUp ? (
+          <BackupSheet meals={meals} onRestore={setMeals} onClose={() => setIsBackingUp(false)} />
         ) : null}
 
         {mealSheet ? (

@@ -15,6 +15,7 @@ Estimates are approximate by nature: the app is a convenience for keeping a food
 - **Plate clean-up on the server.** Names that describe the same dish are merged rather than summed, and small condiments (ketchup, sauces, dips) are folded into the dish they came with, so a smear of sauce is counted but never becomes its own row.
 - **A daily goal and a calendar.** Today's intake against the goal, then a month grid, a selected-week bar chart with averages, and the meals of any day, all editable and removable.
 - **Local only.** The log lives in the device's AsyncStorage. No account, no sync, no analytics. A stored log that cannot be read is reported and copied aside rather than shown as an empty day.
+- **A backup file.** "Back up or restore your log" writes the log to a JSON file and hands it to the share sheet, so it can go to Drive, a laptop or a new phone. Reading such a file back adds only the meals the log does not have yet: a restore never removes or changes an entry, and restoring the same file twice changes nothing.
 
 ## Requirements
 
@@ -69,13 +70,14 @@ The app needs the camera (or photo library) permission. On a machine without a r
 npm test
 ```
 
-42 `node:test` cases that need no API key and no network:
+61 `node:test` cases that need no API key and no network:
 
 - `server/items.test.mjs` — duplicate merging, the condiment fold, and the head-word guard that keeps `Ketchup Chips` a dish while folding `Ketchup`.
 - `server/rate-limit.test.mjs` — the scan limits: the allowed count, the wait the oldest slot imposes, the window sliding rather than resetting in blocks, per-client budgets, the one-second floor on `Retry-After`, and the daily cap holding even when the minute budget is free.
 - `src/nutrition.test.mts` — the range, midpoint and portion scaling together, the midpoint fallback for items without a range, a range clipped at the per-entry ceiling, and a portion that must be refused.
 - `src/scan-limit.test.mts` — the wait wording from seconds through hours to a full day, the alert built from `Retry-After` plus the server's `reason`, and the fallback when either is missing.
 - `src/meal-log.test.mts` — reading the stored log back, the portion default for meals saved before portions existed, and an unreadable value thrown as an error instead of returned as an empty log, while single bad records are still dropped.
+- `src/backup.test.mts` — a backup that reads back as the same meals, a bare meal list accepted, a file from a newer app version, another app's JSON, a broken record and a missing meal list all refused or dropped, and a restore that adds only unseen meals, keeps the current log's version of a meal, and keeps the log in the order meals were logged.
 
 ## The analysis endpoint
 
@@ -106,6 +108,7 @@ src/scan-limit.ts           wording for a refused scan and its Retry-After
 src/nutrition.ts            calorie, portion and estimate rules
 src/storage.ts              AsyncStorage read/write, sets an unreadable log aside
 src/meal-log.ts             parses the stored log, rejects corrupt records
+src/backup.ts               writes the log to a backup file, reads one back, merges a restore
 src/stats.ts                per-day totals and period averages
 src/date.ts                 day keys, week and month grids, date labels
 src/theme.ts                palette
@@ -114,6 +117,7 @@ src/screens/ScanScreen.tsx      scan, estimate card, portion stepper, today's lo
 src/screens/CalendarScreen.tsx  month grid, week bars, day list, period totals
 src/components/SheetModal.tsx   shared bottom-sheet chrome for the editors
 src/components/MealEditor.tsx   add a meal by hand, rename, fix calories, set portions
+src/components/BackupSheet.tsx  share the log as a file, restore it from one
 src/components/GoalEditor.tsx   daily goal
 
 server/index.mjs            Express API and the Gemini request
@@ -144,7 +148,8 @@ App-only limits: portions 0.5x – 3x in half steps, daily goal 500 – 10,000 k
 
 - Identification is not stable: the same photo can come back as different foods on different runs. The splitting, merging and scaling rules are deterministic; the naming is not.
 - The endpoint occasionally answers `503`-style errors when the model is busy; the app surfaces the message but does not retry automatically.
-- A stored log that is not valid JSON cannot be repaired in the app: it is copied to `food-scan:meals:v1:unreadable` and the visible log starts empty.
+- A stored log that is not valid JSON cannot be repaired in the app: it is copied to `food-scan:meals:v1:unreadable` and the visible log starts empty. Restoring a backup file into that empty log works.
+- A restored file is read with `fetch`, not the `File` class. In Expo Go the picker copies its choice into a cache folder that `File` may not open, and it answers "Missing READ permission" for that copy.
 
 `ABOUT.md` explains why the rules are what they are, and `NEXT-STEPS.md` lists what is still open.
 

@@ -39,6 +39,7 @@ The app is an Expo SDK 57 / React Native app in JavaScript terms one screen deep
 - **`src/screens/CalendarScreen.tsx`** renders the visible month as a grid tinted by how close each day came to the goal, the selected week as bars with an average, and the selected day's meals with edit and remove actions. Averages only count days that have already started, so the middle of a month is not diluted by days that have not happened.
 - **`src/nutrition.ts`** holds the calorie and portion rules and reads its ceiling from `shared/limits.json`, which the server reads too. One file, two runtimes, no drift.
 - **`src/storage.ts`** validates what comes back from disk field by field, including that a stored day key names a real calendar day (`2026-02-31` is rejected rather than silently rolled into March). Meals written by an older version without a portion are read back as one portion.
+- **`src/backup.ts`** wraps the log in a small envelope (`format`, `version`, `exportedAt`, `meals`) and reads it back. A file goes through the same `parseMealLog` as the stored log, so a restored record is validated like any other; a restore merges by id and lets the current log win, so it can never undo an edit or add a meal twice.
 - **`server/items.mjs`** is the plate logic: clamp, drop what cannot be stored, merge duplicates, fold condiments. It is pure functions over plain objects and is covered by its own test file.
 
 ## The data model
@@ -126,7 +127,7 @@ There is no test for the scan screen itself; the flows were checked by hand on a
 
 - **Naming is unstable.** The same photo has come back as different foods on different runs. What is deterministic is the split, the merge, the fold and the scaling.
 - **No retry on a busy model.** A 503-style answer becomes an alert, and the user takes the photo again.
-- **The log is per device.** Clearing app data clears the log; there is no export yet.
+- **The log is per device.** It lives in AsyncStorage; the backup file shared from the Scan screen is the only copy that leaves the phone, and there is no sync between devices.
 
 ## Where to go next
 

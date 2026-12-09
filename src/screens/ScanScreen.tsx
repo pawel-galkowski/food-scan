@@ -37,9 +37,19 @@ type ScanScreenProps = {
   onEditMeal: (meal: Meal) => void;
   onEditGoal: () => void;
   onAddManual: () => void;
+  onBackUp: () => void;
 };
 
-export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditMeal, onEditGoal, onAddManual }: ScanScreenProps) {
+export function ScanScreen({
+  meals,
+  dailyGoal,
+  onAddMeals,
+  onRemoveMeal,
+  onEditMeal,
+  onEditGoal,
+  onAddManual,
+  onBackUp,
+}: ScanScreenProps) {
   const now = new Date();
   const todayKey = toDayKey(now);
   const todayMeals = meals.filter((meal) => meal.date === todayKey);
@@ -323,6 +333,16 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
         </View>
       )}
 
+      {/* The log lives on this phone only; this is the way out of that limit. */}
+      <Pressable
+        style={styles.backupButton}
+        onPress={onBackUp}
+        accessibilityRole="button"
+        accessibilityLabel="Back up or restore your meal log"
+      >
+        <Text style={styles.backupButtonText}>Back up or restore your log</Text>
+      </Pressable>
+
       <Text style={styles.disclaimer}>Calorie estimates are approximate. Check ingredients and portions for accuracy.</Text>
     </ScrollView>
   );
@@ -394,5 +414,14 @@ const styles = StyleSheet.create({
   entryKcal: { color: colors.faint, fontSize: 10, fontWeight: '600' },
   removeButton: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#F4F1EA', alignItems: 'center', justifyContent: 'center', marginLeft: 10 },
   removeGlyph: { color: '#9AA39D', fontSize: 11, fontWeight: '800' },
+  backupButton: {
+    marginTop: 18,
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: '#DDE3D9',
+  },
+  backupButtonText: { color: colors.green, fontWeight: '800', fontSize: 13 },
   disclaimer: { color: '#9AA39D', fontSize: 10, lineHeight: 15, textAlign: 'center', marginTop: 20, paddingHorizontal: 20 },
 });
