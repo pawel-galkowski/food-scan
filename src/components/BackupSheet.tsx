@@ -4,16 +4,27 @@ import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { BackupUnreadableError, backupFileName, buildBackup, mergeMeals, parseBackup } from '../backup';
+import {
+  BackupUnreadableError,
+  backupFileName,
+  buildBackup,
+  mergeMeals,
+  parseBackup,
+  type BackupContents,
+  type BackupGoal,
+} from '../backup';
+import { goalAfterRestore } from '../goals';
 import { colors } from '../theme';
 import type { Meal } from '../types';
 import { SheetModal } from './SheetModal';
 
 type BackupSheetProps = {
   meals: Meal[];
-  /** The log after a restore. The sheet merges first, so the count it shows is
-   * the count the screen will hold. */
-  onRestore: (meals: Meal[]) => void;
+  /** The goal this phone holds; it goes into the file so a new phone keeps it. */
+  goal: BackupGoal;
+  /** The log and goal after a restore. The sheet merges first, so the count it
+   * shows is the count the screen will hold. */
+  onRestore: (contents: BackupContents) => void;
   onClose: () => void;
 };
 
@@ -36,7 +47,7 @@ async function readPickedFile(uri: string): Promise<string> {
 /** Writes the log to a JSON file and hands it to the share sheet, or reads such
  * a file back. The log lives on one phone only, so this is the way to keep it
  * when the app data is cleared or the phone is replaced. */
-export function BackupSheet({ meals, onRestore, onClose }: BackupSheetProps) {
+export function BackupSheet({ meals, goal, onRestore, onClose }: BackupSheetProps) {
   const [isBusy, setIsBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -81,7 +92,7 @@ export function BackupSheet({ meals, onRestore, onClose }: BackupSheetProps) {
       const now = new Date();
       const file = new File(Paths.cache, backupFileName(now));
       file.create({ overwrite: true });
-      file.write(buildBackup(meals, now));
+      file.write(buildBackup(meals, goal, now));
 
       // The share sheet is where the file leaves the app: to Drive, a mail draft,
       // or the phone's own file storage.
@@ -101,25 +112,33 @@ export function BackupSheet({ meals, onRestore, onClose }: BackupSheetProps) {
       const picked = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true });
       if (picked.canceled) return null;
 
-      const incoming = parseBackup(await readPickedFile(picked.assets[0].uri));
-      if (incoming.length === 0) {
+      const contents = parseBackup(await readPickedFile(picked.assets[0].uri));
+      if (contents.meals.length === 0) {
         throw new BackupUnreadableError('That file has no meals in it. Nothing was changed.');
       }
 
-      const { meals: merged, added, skipped } = mergeMeals(meals, incoming);
+      const { meals: merged, added, skipped } = mergeMeals(meals, contents.meals);
       if (added === 0) {
-        return `All ${plural(incoming.length, 'meal')} in that file are already in your log. Nothing changed.`;
+        return `All ${plural(contents.meals.length, 'meal')} in that file are already in your log. Nothing changed.`;
       }
 
-      onRestore(merged);
-      return `Added ${plural(added, 'meal')} from the file.${skipped > 0 ? ` ${skipped} were already in your log.` : ''}`;
+      // A goal the user set on this phone is newer than the backup, so it wins;
+      // the file's goal only lands on a phone that still has the default.
+      const nextGoal = goalAfterRestore(goal, contents.goal);
+      onRestore({ meals: merged, goal: nextGoal });
+      const goalNote = nextGoal
+        ? ' The goal from the file is now in use.'
+        : contents.goal
+          ? ' Your goal on this phone was kept.'
+          : '';
+      return `Added ${plural(added, 'meal')} from the file.${skipped > 0 ? ` ${skipped} were already in your log.` : ''}${goalNote}`;
     }, 'The file could not be opened. Try another file.');
 
   return (
     <SheetModal
       eyebrow="LOG BACKUP"
       title="Back up or restore your log"
-      description="Your log is kept on this phone only. A backup file moves it to a new phone and brings it back after the app data is cleared."
+      description="Your log and goal are kept on this phone only. A backup file moves them to a new phone and brings them back after the app data is cleared."
       error={error}
       confirmLabel="Share backup"
       onCancel={onClose}
@@ -143,7 +162,8 @@ export function BackupSheet({ meals, onRestore, onClose }: BackupSheetProps) {
         {isBusy ? <Text style={styles.status}>Working…</Text> : null}
         {message ? <Text style={styles.status}>{message}</Text> : null}
         <Text style={styles.note}>
-          A restore adds the meals you do not have yet. It never removes or changes the entries already in your log.
+          A restore adds the meals you do not have yet. It never removes or changes the entries already in your log. A goal
+          you set on this phone is kept. The file's goal is used only while this phone still has the default goal.
         </Text>
       </View>
     </SheetModal>

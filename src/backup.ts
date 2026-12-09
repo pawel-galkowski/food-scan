@@ -1,6 +1,7 @@
 // The explicit extension is what Node's type stripping needs to resolve these
 // modules when the tests run against the source.
 import { toDayKey } from './date.ts';
+import { normalizeDailyGoal, normalizeMacroGoal, type Goal } from './goals.ts';
 import { parseMealLog } from './meal-log.ts';
 import type { Meal } from './types';
 
@@ -18,6 +19,15 @@ export class BackupUnreadableError extends Error {
   }
 }
 
+/** The goal the file carries: the calorie goal and the macro targets. */
+export type BackupGoal = Goal;
+
+export type BackupContents = {
+  meals: Meal[];
+  /** The goal stored in the file, or null for a file that has none. */
+  goal: BackupGoal | null;
+};
+
 /** `food-scan-log-2026-12-09.json` — the day of the export, so two backups from
  * different days do not overwrite each other in a downloads folder. */
 export function backupFileName(date: Date): string {
@@ -25,19 +35,37 @@ export function backupFileName(date: Date): string {
 }
 
 /** The file the app shares: a small envelope around the same records that are
- * stored in the app, so a later version can read an older file. */
-export function buildBackup(meals: Meal[], exportedAt: Date): string {
+ * stored in the app, so a later version can read an older file. The goal travels
+ * with the log, so a new phone does not start from the default. */
+export function buildBackup(meals: Meal[], goal: BackupGoal, exportedAt: Date): string {
   return JSON.stringify(
-    { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: exportedAt.toISOString(), meals },
+    { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: exportedAt.toISOString(), goal, meals },
     null,
     2,
   );
 }
 
-/** Reads a backup file back into meals. Accepts the envelope above and a bare
- * list of meals (what an older export or a hand-made file holds). Records go
- * through parseMealLog, so the same validation and defaults apply as on load. */
-export function parseBackup(raw: string): Meal[] {
+/** A goal from a file, or null when the file has none or its calorie goal is not
+ * usable. A bad macro target is dropped instead of failing the whole file. */
+function readGoal(value: unknown): BackupGoal | null {
+  if (typeof value !== 'object' || value === null) return null;
+
+  const raw = value as Record<string, unknown>;
+  const calories = normalizeDailyGoal(raw.calories);
+  if (calories === null) return null;
+
+  return {
+    calories,
+    protein: normalizeMacroGoal(raw.protein),
+    carbs: normalizeMacroGoal(raw.carbs),
+    fat: normalizeMacroGoal(raw.fat),
+  };
+}
+
+/** Reads a backup file back into meals and a goal. Accepts the envelope above and
+ * a bare list of meals (what an older export or a hand-made file holds). Records
+ * go through parseMealLog, so the same validation and defaults apply as on load. */
+export function parseBackup(raw: string): BackupContents {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -48,8 +76,9 @@ export function parseBackup(raw: string): Meal[] {
   // A bare list is what an older export or a hand-made file holds; anything else
   // has to carry this app's envelope.
   let list: unknown = parsed;
+  let goal: BackupGoal | null = null;
   if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-    const envelope = parsed as { format?: unknown; version?: unknown; meals?: unknown };
+    const envelope = parsed as { format?: unknown; version?: unknown; goal?: unknown; meals?: unknown };
     if (typeof envelope.format === 'string' && envelope.format !== BACKUP_FORMAT) {
       throw new BackupUnreadableError('This file was not made by food-scan. Pick a backup of your meal log.');
     }
@@ -59,6 +88,7 @@ export function parseBackup(raw: string): Meal[] {
       );
     }
     list = envelope.meals;
+    goal = readGoal(envelope.goal);
   }
 
   if (!Array.isArray(list)) {
@@ -66,7 +96,7 @@ export function parseBackup(raw: string): Meal[] {
   }
 
   try {
-    return parseMealLog(JSON.stringify(list));
+    return { meals: parseMealLog(JSON.stringify(list)), goal };
   } catch {
     throw new BackupUnreadableError('This file holds a meal log that cannot be read. Nothing was changed.');
   }

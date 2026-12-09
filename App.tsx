@@ -3,14 +3,23 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import type { BackupContents } from './src/backup';
 import { BackupSheet } from './src/components/BackupSheet';
 import { GoalEditor } from './src/components/GoalEditor';
 import { MealEditor } from './src/components/MealEditor';
 import { toDayKey } from './src/date';
+import { DEFAULT_DAILY_GOAL, NO_MACRO_GOALS, type MacroGoals } from './src/goals';
 import { normalizeCalories, normalizePortion } from './src/nutrition';
 import { CalendarScreen } from './src/screens/CalendarScreen';
 import { ScanScreen } from './src/screens/ScanScreen';
-import { DEFAULT_DAILY_GOAL, loadDailyGoal, loadMeals, saveDailyGoal, saveMeals } from './src/storage';
+import {
+  loadDailyGoal,
+  loadMacroGoals,
+  loadMeals,
+  saveDailyGoal,
+  saveMacroGoals,
+  saveMeals,
+} from './src/storage';
 import { colors } from './src/theme';
 import type { Meal, MealDraft, MealEdit, Tab } from './src/types';
 
@@ -25,6 +34,8 @@ function Root() {
   const [isLoaded, setIsLoaded] = useState(false);
   const [tab, setTab] = useState<Tab>('scan');
   const [dailyGoal, setDailyGoal] = useState(DEFAULT_DAILY_GOAL);
+  /** Optional macro targets; null means the user set no target for that macro. */
+  const [macroGoals, setMacroGoals] = useState<MacroGoals>(NO_MACRO_GOALS);
   const [isEditingGoal, setIsEditingGoal] = useState(false);
   /** The backup sheet: export the log to a file, or restore one. */
   const [isBackingUp, setIsBackingUp] = useState(false);
@@ -60,6 +71,12 @@ function Root() {
         if (active) setDailyGoal(stored);
       })
       .catch((error) => console.warn('Could not read the daily goal', error));
+
+    loadMacroGoals()
+      .then((stored) => {
+        if (active) setMacroGoals(stored);
+      })
+      .catch((error) => console.warn('Could not read the macro goals', error));
 
     return () => {
       active = false;
@@ -151,10 +168,24 @@ function Root() {
     );
   };
 
-  const updateGoal = (goal: number) => {
+  const updateGoal = (goal: number, macros: MacroGoals) => {
     setDailyGoal(goal);
+    setMacroGoals(macros);
     setIsEditingGoal(false);
     saveDailyGoal(goal).catch((error) => console.warn('Could not save the daily goal', error));
+    saveMacroGoals(macros).catch((error) => console.warn('Could not save the macro goals', error));
+  };
+
+  /** A restore brings the log and, when the file has one, the goal with it. */
+  const restoreLog = ({ meals: restored, goal }: BackupContents) => {
+    setMeals(restored);
+    if (!goal) return;
+
+    const { calories, ...macros } = goal;
+    setDailyGoal(calories);
+    setMacroGoals(macros);
+    saveDailyGoal(calories).catch((error) => console.warn('Could not save the daily goal', error));
+    saveMacroGoals(macros).catch((error) => console.warn('Could not save the macro goals', error));
   };
 
   return (
@@ -166,6 +197,7 @@ function Root() {
             <ScanScreen
               meals={meals}
               dailyGoal={dailyGoal}
+              macroGoals={macroGoals}
               onAddMeals={addMeals}
               onRemoveMeal={removeMeal}
               onEditMeal={setMealSheet}
@@ -190,11 +222,21 @@ function Root() {
         )}
 
         {isEditingGoal ? (
-          <GoalEditor goal={dailyGoal} onCancel={() => setIsEditingGoal(false)} onSave={updateGoal} />
+          <GoalEditor
+            goal={dailyGoal}
+            macroGoals={macroGoals}
+            onCancel={() => setIsEditingGoal(false)}
+            onSave={updateGoal}
+          />
         ) : null}
 
         {isBackingUp ? (
-          <BackupSheet meals={meals} onRestore={setMeals} onClose={() => setIsBackingUp(false)} />
+          <BackupSheet
+            meals={meals}
+            goal={{ calories: dailyGoal, ...macroGoals }}
+            onRestore={restoreLog}
+            onClose={() => setIsBackingUp(false)}
+          />
         ) : null}
 
         {mealSheet ? (

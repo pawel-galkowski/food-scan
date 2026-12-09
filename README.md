@@ -14,8 +14,9 @@ Estimates are approximate by nature: the app is a convenience for keeping a food
 - **Portions that scale honestly.** A 2x portion doubles the range together with the midpoint, so the entry cannot claim two portions at one portion's calories. Portions run in half steps from 0.5x to 3x.
 - **Plate clean-up on the server.** Names that describe the same dish are merged rather than summed, and small condiments (ketchup, sauces, dips) are folded into the dish they came with, so a smear of sauce is counted but never becomes its own row.
 - **A daily goal and a calendar.** Today's intake against the goal, then a month grid, a selected-week bar chart with averages, and the meals of any day, all editable and removable.
+- **Optional macro goals.** Protein, carbs and fat targets in grams, protein first. The Scan screen shows today's grams against each target with a small bar; a macro without a target still shows its amount, without a bar.
 - **Local only.** The log lives in the device's AsyncStorage. No account, no sync, no analytics. A stored log that cannot be read is reported and copied aside rather than shown as an empty day.
-- **A backup file.** "Back up or restore your log" writes the log to a JSON file and hands it to the share sheet, so it can go to Drive, a laptop or a new phone. Reading such a file back adds only the meals the log does not have yet: a restore never removes or changes an entry, and restoring the same file twice changes nothing.
+- **A backup file.** "Back up or restore your log" writes the log and the goals to a JSON file and hands it to the share sheet, so it can go to Drive, a laptop or a new phone. Reading such a file back adds only the meals the log does not have yet: a restore never removes or changes an entry, and restoring the same file twice changes nothing. A file that carries a goal sets it only on a phone that still has the default goal: a goal you set on this phone is kept, because it may be newer than the backup.
 
 ## Requirements
 
@@ -70,14 +71,15 @@ The app needs the camera (or photo library) permission. On a machine without a r
 npm test
 ```
 
-61 `node:test` cases that need no API key and no network:
+66 `node:test` cases that need no API key and no network:
 
 - `server/items.test.mjs` — duplicate merging, the condiment fold, and the head-word guard that keeps `Ketchup Chips` a dish while folding `Ketchup`.
 - `server/rate-limit.test.mjs` — the scan limits: the allowed count, the wait the oldest slot imposes, the window sliding rather than resetting in blocks, per-client budgets, the one-second floor on `Retry-After`, and the daily cap holding even when the minute budget is free.
 - `src/nutrition.test.mts` — the range, midpoint and portion scaling together, the midpoint fallback for items without a range, a range clipped at the per-entry ceiling, and a portion that must be refused.
 - `src/scan-limit.test.mts` — the wait wording from seconds through hours to a full day, the alert built from `Retry-After` plus the server's `reason`, and the fallback when either is missing.
 - `src/meal-log.test.mts` — reading the stored log back, the portion default for meals saved before portions existed, and an unreadable value thrown as an error instead of returned as an empty log, while single bad records are still dropped.
-- `src/backup.test.mts` — a backup that reads back as the same meals, a bare meal list accepted, a file from a newer app version, another app's JSON, a broken record and a missing meal list all refused or dropped, and a restore that adds only unseen meals, keeps the current log's version of a meal, and keeps the log in the order meals were logged.
+- `src/goals.test.mts` — the daily goal and a macro goal accepted only as a whole number inside their ranges, with empty and unreadable values refused, and the restore rule that a phone on the default goal takes the file's goal while a phone with its own goal keeps it.
+- `src/backup.test.mts` — a backup that reads back as the same meals, the goal travelling with the log, an unusable goal dropped, a bare meal list accepted, a file from a newer app version, another app's JSON, a broken record and a missing meal list all refused or dropped, and a restore that adds only unseen meals, keeps the current log's version of a meal, and keeps the log in the order meals were logged.
 
 ## The analysis endpoint
 
@@ -106,6 +108,7 @@ index.ts                    Expo entry point
 src/api.ts                  base URL of the analysis service
 src/scan-limit.ts           wording for a refused scan and its Retry-After
 src/nutrition.ts            calorie, portion and estimate rules
+src/goals.ts                daily and macro goal rules, no storage import
 src/storage.ts              AsyncStorage read/write, sets an unreadable log aside
 src/meal-log.ts             parses the stored log, rejects corrupt records
 src/backup.ts               writes the log to a backup file, reads one back, merges a restore
@@ -118,7 +121,7 @@ src/screens/CalendarScreen.tsx  month grid, week bars, day list, period totals
 src/components/SheetModal.tsx   shared bottom-sheet chrome for the editors
 src/components/MealEditor.tsx   add a meal by hand, rename, fix calories, set portions
 src/components/BackupSheet.tsx  share the log as a file, restore it from one
-src/components/GoalEditor.tsx   daily goal
+src/components/GoalEditor.tsx   daily goal and the optional macro goals
 
 server/index.mjs            Express API and the Gemini request
 server/items.mjs            normalizeItems: merge duplicates, fold condiments
@@ -142,7 +145,7 @@ NEXT-STEPS.md               status and backlog
 | Calories per entry | 1 – 5,000 kcal |
 | Foods per scan | 6 |
 
-App-only limits: portions 0.5x – 3x in half steps, daily goal 500 – 10,000 kcal (default 2,200).
+App-only limits: portions 0.5x – 3x in half steps, daily goal 500 – 10,000 kcal (default 2,200), macro goals 1 – 1,000 g each and optional.
 
 ## Known gaps
 

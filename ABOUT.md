@@ -25,21 +25,21 @@ The app is an Expo SDK 57 / React Native app in JavaScript terms one screen deep
 | Layer | Files | Job |
 | --- | --- | --- |
 | Entry | `index.ts` | `registerRootComponent(App)` |
-| Shell | `App.tsx` | tab bar (Scan, Calendar), meal list, daily goal, both editors, persistence |
+| Shell | `App.tsx` | tab bar (Scan, Calendar), meal list, daily and macro goals, both editors, persistence |
 | Screens | `src/screens/*` | scan and calendar views |
-| Rules | `src/nutrition.ts`, `src/stats.ts`, `src/date.ts` | calorie/portion maths, period totals, calendar keys |
+| Rules | `src/nutrition.ts`, `src/goals.ts`, `src/stats.ts`, `src/date.ts` | calorie/portion maths, goal ranges, period totals, calendar keys |
 | Storage | `src/storage.ts` | AsyncStorage keys, record validation, defaults |
 | Sheets | `src/components/*` | shared modal chrome and the two editors |
 | Service | `server/index.mjs`, `server/items.mjs` | photo in, foods out, with the plate rules |
 
 ### What each file does
 
-- **`App.tsx`** loads the log and goal once, then keeps state in memory and writes back after every change. It also guards saving: a meal with unusable calories or a blank name is dropped before it can reach the list, and an edit cannot store a value outside the supported range.
-- **`src/screens/ScanScreen.tsx`** shows today's total and progress against the goal, the scan panel (camera or library, cropped 4:3 at 0.8 quality), the estimate card with one row per food and a portion stepper, and today's log. Requests time out after 25 seconds instead of leaving the panel saying "Estimating calories…" forever.
+- **`App.tsx`** loads the log and the goals once, then keeps state in memory and writes back after every change. It also guards saving: a meal with unusable calories or a blank name is dropped before it can reach the list, and an edit cannot store a value outside the supported range.
+- **`src/screens/ScanScreen.tsx`** shows today's total and progress against the goal, one row per macro (protein first) with the day's grams and, when a target is set, a bar against it, the scan panel (camera or library, cropped 4:3 at 0.8 quality), the estimate card with one row per food and a portion stepper, and today's log. Requests time out after 25 seconds instead of leaving the panel saying "Estimating calories…" forever.
 - **`src/screens/CalendarScreen.tsx`** renders the visible month as a grid tinted by how close each day came to the goal, the selected week as bars with an average, and the selected day's meals with edit and remove actions. Averages only count days that have already started, so the middle of a month is not diluted by days that have not happened.
 - **`src/nutrition.ts`** holds the calorie and portion rules and reads its ceiling from `shared/limits.json`, which the server reads too. One file, two runtimes, no drift.
 - **`src/storage.ts`** validates what comes back from disk field by field, including that a stored day key names a real calendar day (`2026-02-31` is rejected rather than silently rolled into March). Meals written by an older version without a portion are read back as one portion.
-- **`src/backup.ts`** wraps the log in a small envelope (`format`, `version`, `exportedAt`, `meals`) and reads it back. A file goes through the same `parseMealLog` as the stored log, so a restored record is validated like any other; a restore merges by id and lets the current log win, so it can never undo an edit or add a meal twice.
+- **`src/backup.ts`** wraps the log in a small envelope (`format`, `version`, `exportedAt`, `goal`, `meals`) and reads it back. The goal travels with the log, so a new phone does not start from the default. A goal the user set on this phone wins over the file's, since it may be newer than the backup; a file without a goal leaves the phone's goal alone. A file goes through the same `parseMealLog` as the stored log, so a restored record is validated like any other; a restore merges by id and lets the current log win, so it can never undo an edit or add a meal twice.
 - **`server/items.mjs`** is the plate logic: clamp, drop what cannot be stored, merge duplicates, fold condiments. It is pure functions over plain objects and is covered by its own test file.
 
 ## The data model
@@ -62,7 +62,7 @@ type MealDraft = Omit<Meal, 'id' | 'date' | 'createdAt'>;  // what a scan produc
 type MealEdit  = Pick<Meal, 'name' | 'calories' | 'portion'>; // what the editor changes
 ```
 
-Two stored keys, both versioned: `food-scan:meals:v1` and `food-scan:goal:v1`. The default goal is 2,200 kcal; a goal must fall between 500 and 10,000.
+Three stored keys, all versioned: `food-scan:meals:v1`, `food-scan:goal:v1` and `food-scan:macro-goals:v1`. The default goal is 2,200 kcal; a goal must fall between 500 and 10,000. A macro goal is 1 – 1,000 g, and `null` means the user set no target for that macro.
 
 `date` is a local day key rather than a timestamp because every grouping in the app is by the calendar day the user experienced, not by UTC.
 

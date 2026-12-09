@@ -6,6 +6,7 @@ import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'rea
 
 import { apiUrl } from '../api';
 import { toDayKey } from '../date';
+import type { MacroGoals } from '../goals';
 import { MAX_MEAL_CALORIES, normalizeEstimate, scaleEstimate, stepPortion } from '../nutrition';
 import { scanLimitFrom } from '../scan-limit';
 import { colors } from '../theme';
@@ -15,6 +16,13 @@ import type { Meal, MealDraft } from '../types';
 const greetingFor = (hour: number) => (hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening');
 
 const ANALYZE_TIMEOUT_MS = 25_000;
+
+/** Protein first: it is the macro most people track against a target. */
+const MACRO_ROWS = [
+  { key: 'protein', label: 'Protein' },
+  { key: 'carbs', label: 'Carbs' },
+  { key: 'fat', label: 'Fat' },
+] as const;
 
 const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
@@ -32,6 +40,7 @@ const rangeLabel = (item: MealDraft, portion: number) => {
 type ScanScreenProps = {
   meals: Meal[];
   dailyGoal: number;
+  macroGoals: MacroGoals;
   onAddMeals: (drafts: MealDraft[]) => void;
   onRemoveMeal: (id: string) => void;
   onEditMeal: (meal: Meal) => void;
@@ -43,6 +52,7 @@ type ScanScreenProps = {
 export function ScanScreen({
   meals,
   dailyGoal,
+  macroGoals,
   onAddMeals,
   onRemoveMeal,
   onEditMeal,
@@ -200,9 +210,25 @@ export function ScanScreen({
             <Text style={styles.goalLink}>Goal {dailyGoal.toLocaleString()} kcal · Edit</Text>
           </Pressable>
         </View>
-        <Text style={styles.macroSummary}>
-          {todayMacros.protein}g protein · {todayMacros.carbs}g carbs · {todayMacros.fat}g fat
-        </Text>
+        <View style={styles.macroRows}>
+          {MACRO_ROWS.map(({ key, label }) => {
+            const amount = todayMacros[key];
+            const goal = macroGoals[key];
+            return (
+              <View key={key}>
+                <View style={styles.macroTop}>
+                  <Text style={styles.macroLabel}>{label}</Text>
+                  <Text style={styles.macroValue}>{goal === null ? `${amount} g` : `${amount} / ${goal} g`}</Text>
+                </View>
+                {goal === null ? null : (
+                  <View style={styles.macroTrack}>
+                    <View style={[styles.macroFill, { width: `${Math.min(amount / goal, 1) * 100}%` }]} />
+                  </View>
+                )}
+              </View>
+            );
+          })}
+        </View>
       </View>
 
       <Text style={styles.sectionTitle}>Scan a meal</Text>
@@ -368,7 +394,12 @@ const styles = StyleSheet.create({
   progressLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
   progressText: { color: '#9FB8A8', fontSize: 11, fontWeight: '600' },
   goalLink: { color: '#D8E7D7', fontSize: 11, fontWeight: '700', textDecorationLine: 'underline' },
-  macroSummary: { color: '#D8E7D7', fontSize: 11, fontWeight: '600', marginTop: 10 },
+  macroRows: { marginTop: 14, gap: 9 },
+  macroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  macroLabel: { color: '#D8E7D7', fontSize: 11, fontWeight: '700' },
+  macroValue: { color: '#D8E7D7', fontSize: 11, fontWeight: '700' },
+  macroTrack: { height: 4, backgroundColor: colors.track, borderRadius: 4, marginTop: 5, overflow: 'hidden' },
+  macroFill: { height: '100%', backgroundColor: colors.amber, borderRadius: 4 },
   sectionTitle: { color: colors.ink, fontSize: 19, fontWeight: '800', marginBottom: 12 },
   scanPanel: { backgroundColor: colors.surface, borderRadius: 18, padding: 16, marginBottom: 14 },
   cameraMark: { width: 52, height: 52, borderRadius: 16, backgroundColor: colors.mint, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
