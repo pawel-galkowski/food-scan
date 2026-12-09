@@ -4,10 +4,13 @@
   "main": "index.ts",
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-community/datetimepicker": "^9.3.0",
     "dotenv": "^17.2.2",
     "expo": "~57.0.23",
+    "expo-document-picker": "~57.0.3",
     "expo-file-system": "~57.0.7",
     "expo-image-picker": "~57.0.18",
+    "expo-sharing": "~57.0.27",
     "expo-status-bar": "~57.0.1",
     "express": "^5.1.0",
     "multer": "^2.0.2",
@@ -22,10 +25,13 @@
   "scripts": {
     "start": "expo start",
     "server": "node server/index.mjs",
-    "test": "node --test server/items.test.mjs src/nutrition.test.mts",
+    "test": "node --test server/items.test.mjs server/rate-limit.test.mjs src/nutrition.test.mts src/scan-limit.test.mts src/meal-log.test.mts src/goals.test.mts src/backup.test.mts",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web"
+  },
+  "engines": {
+    "node": ">=22.18"
   },
   "private": true
 }

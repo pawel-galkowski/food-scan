@@ -3,13 +3,23 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import type { BackupContents } from './src/backup';
+import { BackupSheet } from './src/components/BackupSheet';
 import { GoalEditor } from './src/components/GoalEditor';
 import { MealEditor } from './src/components/MealEditor';
 import { toDayKey } from './src/date';
+import { DEFAULT_DAILY_GOAL, NO_MACRO_GOALS, type MacroGoals } from './src/goals';
 import { normalizeCalories, normalizePortion } from './src/nutrition';
 import { CalendarScreen } from './src/screens/CalendarScreen';
 import { ScanScreen } from './src/screens/ScanScreen';
-import { DEFAULT_DAILY_GOAL, loadDailyGoal, loadMeals, saveDailyGoal, saveMeals } from './src/storage';
+import {
+  loadDailyGoal,
+  loadMacroGoals,
+  loadMeals,
+  saveDailyGoal,
+  saveMacroGoals,
+  saveMeals,
+} from './src/storage';
 import { colors } from './src/theme';
 import type { Meal, MealDraft, MealEdit, Tab } from './src/types';
 
@@ -24,8 +34,16 @@ function Root() {
   const [isLoaded, setIsLoaded] = useState(false);
   const [tab, setTab] = useState<Tab>('scan');
   const [dailyGoal, setDailyGoal] = useState(DEFAULT_DAILY_GOAL);
+  /** Optional macro targets; null means the user set no target for that macro. */
+  const [macroGoals, setMacroGoals] = useState<MacroGoals>(NO_MACRO_GOALS);
   const [isEditingGoal, setIsEditingGoal] = useState(false);
-  const [editingMeal, setEditingMeal] = useState<Meal | null>(null);
+  /** The backup sheet: export the log to a file, or restore one. */
+  const [isBackingUp, setIsBackingUp] = useState(false);
+  /** The meal sheet: 'new' for a typed entry, a saved meal to edit, null when closed. */
+  const [mealSheet, setMealSheet] = useState<Meal | 'new' | null>(null);
+  /** The stored log could not be read; saying so keeps the empty screen from
+   * claiming that nothing was logged. */
+  const [logUnreadable, setLogUnreadable] = useState(false);
   const persistedRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -38,8 +56,10 @@ function Root() {
       })
       .catch((error) => {
         if (!active) return;
-        // Never let a failed read turn into an empty write that wipes the log.
+        // Never let a failed read turn into an empty write that wipes the log,
+        // and never let it pass for a log with nothing in it either.
         persistedRef.current = '[]';
+        setLogUnreadable(true);
         console.warn('Could not read the meal log', error);
       })
       .finally(() => {
@@ -51,6 +71,12 @@ function Root() {
         if (active) setDailyGoal(stored);
       })
       .catch((error) => console.warn('Could not read the daily goal', error));
+
+    loadMacroGoals()
+      .then((stored) => {
+        if (active) setMacroGoals(stored);
+      })
+      .catch((error) => console.warn('Could not read the macro goals', error));
 
     return () => {
       active = false;
@@ -84,8 +110,11 @@ function Root() {
           name,
           calories,
           portion: normalizePortion(draft.portion) ?? 1,
-          date: toDayKey(now),
+          date: draft.date ?? toDayKey(now),
           createdAt: now.toISOString(),
+          protein: draft.protein ?? 0,
+          carbs: draft.carbs ?? 0,
+          fat: draft.fat ?? 0,
           ingredients: draft.ingredients,
           confidence: draft.confidence,
           // The scanned range is display metadata; the totals only use calories.
@@ -97,6 +126,13 @@ function Root() {
 
     if (usable.length === 0) return;
     setMeals((current) => [...current, ...usable]);
+  };
+
+  /** A typed meal has no photo range and no model estimate behind its calories.
+   * Confidence is only shown for a fresh scan; 1 keeps a typed entry out of any
+   * low-confidence filtering later, while the stored record still needs a number. */
+  const addMealByHand = (edit: MealEdit) => {
+    addMeals([{ ...edit, ingredients: [], confidence: 1, date: edit.date }]);
   };
 
   const removeMeal = (id: string) => {
@@ -120,17 +156,36 @@ function Root() {
               // A hand-typed calorie count replaces the scanned range instead of sitting inside it.
               caloriesLow: calories === meal.calories ? meal.caloriesLow : undefined,
               caloriesHigh: calories === meal.calories ? meal.caloriesHigh : undefined,
+              ...(edit.date ? { date: edit.date } : {}),
+              // An emptied field arrives as undefined (see MealEditor); store it as
+              // 0 so clearing actually removes the value instead of keeping it.
+              protein: edit.protein ?? 0,
+              carbs: edit.carbs ?? 0,
+              fat: edit.fat ?? 0,
             }
           : meal,
       ),
     );
-    setEditingMeal(null);
   };
 
-  const updateGoal = (goal: number) => {
+  const updateGoal = (goal: number, macros: MacroGoals) => {
     setDailyGoal(goal);
+    setMacroGoals(macros);
     setIsEditingGoal(false);
     saveDailyGoal(goal).catch((error) => console.warn('Could not save the daily goal', error));
+    saveMacroGoals(macros).catch((error) => console.warn('Could not save the macro goals', error));
+  };
+
+  /** A restore brings the log and, when the file has one, the goal with it. */
+  const restoreLog = ({ meals: restored, goal }: BackupContents) => {
+    setMeals(restored);
+    if (!goal) return;
+
+    const { calories, ...macros } = goal;
+    setDailyGoal(calories);
+    setMacroGoals(macros);
+    saveDailyGoal(calories).catch((error) => console.warn('Could not save the daily goal', error));
+    saveMacroGoals(macros).catch((error) => console.warn('Could not save the macro goals', error));
   };
 
   return (
@@ -142,17 +197,20 @@ function Root() {
             <ScanScreen
               meals={meals}
               dailyGoal={dailyGoal}
+              macroGoals={macroGoals}
               onAddMeals={addMeals}
               onRemoveMeal={removeMeal}
-              onEditMeal={setEditingMeal}
+              onEditMeal={setMealSheet}
               onEditGoal={() => setIsEditingGoal(true)}
+              onAddManual={() => setMealSheet('new')}
+              onBackUp={() => setIsBackingUp(true)}
             />
           ) : (
             <CalendarScreen
               meals={meals}
               dailyGoal={dailyGoal}
               onRemoveMeal={removeMeal}
-              onEditMeal={setEditingMeal}
+              onEditMeal={setMealSheet}
               onEditGoal={() => setIsEditingGoal(true)}
             />
           )
@@ -164,15 +222,40 @@ function Root() {
         )}
 
         {isEditingGoal ? (
-          <GoalEditor goal={dailyGoal} onCancel={() => setIsEditingGoal(false)} onSave={updateGoal} />
+          <GoalEditor
+            goal={dailyGoal}
+            macroGoals={macroGoals}
+            onCancel={() => setIsEditingGoal(false)}
+            onSave={updateGoal}
+          />
         ) : null}
 
-        {editingMeal ? (
-          <MealEditor
-            meal={editingMeal}
-            onCancel={() => setEditingMeal(null)}
-            onSave={(edit) => editMeal(editingMeal.id, edit)}
+        {isBackingUp ? (
+          <BackupSheet
+            meals={meals}
+            goal={{ calories: dailyGoal, ...macroGoals }}
+            onRestore={restoreLog}
+            onClose={() => setIsBackingUp(false)}
           />
+        ) : null}
+
+        {mealSheet ? (
+          <MealEditor
+            meal={mealSheet === 'new' ? undefined : mealSheet}
+            onCancel={() => setMealSheet(null)}
+            onSave={(edit) => {
+              if (mealSheet === 'new') addMealByHand(edit);
+              else editMeal(mealSheet.id, edit);
+              setMealSheet(null);
+            }}
+          />
+        ) : null}
+
+        {logUnreadable ? (
+          <Text style={styles.logWarning}>
+            Your saved meal log could not be read, so earlier meals are not shown. A copy of the unreadable data was
+            set aside, and new entries save as usual.
+          </Text>
         ) : null}
 
         <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
@@ -208,6 +291,18 @@ const styles = StyleSheet.create({
   sheet: { flex: 1, backgroundColor: colors.cream, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden' },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
   loadingText: { color: colors.muted, fontSize: 13, fontWeight: '600' },
+  logWarning: {
+    marginHorizontal: 16,
+    marginBottom: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: '#F7E7D6',
+    color: '#8A4B22',
+    fontSize: 11,
+    lineHeight: 16,
+    fontWeight: '600',
+  },
   tabBar: {
     flexDirection: 'row',
     paddingTop: 10,

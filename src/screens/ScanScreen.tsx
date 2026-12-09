@@ -6,37 +6,65 @@ import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'rea
 
 import { apiUrl } from '../api';
 import { toDayKey } from '../date';
+import type { MacroGoals } from '../goals';
 import { MAX_MEAL_CALORIES, normalizeEstimate, scaleEstimate, stepPortion } from '../nutrition';
+import { scanLimitFrom } from '../scan-limit';
 import { colors } from '../theme';
+import { macrosByDay } from '../stats';
 import type { Meal, MealDraft } from '../types';
 
 const greetingFor = (hour: number) => (hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening');
 
 const ANALYZE_TIMEOUT_MS = 25_000;
 
+/** Protein first: it is the macro most people track against a target. */
+const MACRO_ROWS = [
+  { key: 'protein', label: 'Protein' },
+  { key: 'carbs', label: 'Carbs' },
+  { key: 'fat', label: 'Fat' },
+] as const;
+
 const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
-/** The scanned estimate as a "from - to" range, scaled to the chosen portions. */
+/** The scanned estimate as a "from - to" range, scaled to the chosen portions —
+ * the exact bounds the saved entry keeps, so the card cannot promise a range the
+ * log will not show. A portion too large to store keeps its raw numbers, which is
+ * what the warning on "Add" explains. */
 const rangeLabel = (item: MealDraft, portion: number) => {
-  const low = Math.round((item.caloriesLow ?? item.calories) * portion);
-  const high = Math.round((item.caloriesHigh ?? item.calories) * portion);
+  const scaled = scaleEstimate(item, portion);
+  const low = scaled?.caloriesLow ?? Math.round((item.caloriesLow ?? item.calories) * portion);
+  const high = scaled?.caloriesHigh ?? Math.round((item.caloriesHigh ?? item.calories) * portion);
   return `${low.toLocaleString()}–${high.toLocaleString()} kcal`;
 };
 
 type ScanScreenProps = {
   meals: Meal[];
   dailyGoal: number;
+  macroGoals: MacroGoals;
   onAddMeals: (drafts: MealDraft[]) => void;
   onRemoveMeal: (id: string) => void;
   onEditMeal: (meal: Meal) => void;
   onEditGoal: () => void;
+  onAddManual: () => void;
+  onBackUp: () => void;
 };
 
-export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditMeal, onEditGoal }: ScanScreenProps) {
+export function ScanScreen({
+  meals,
+  dailyGoal,
+  macroGoals,
+  onAddMeals,
+  onRemoveMeal,
+  onEditMeal,
+  onEditGoal,
+  onAddManual,
+  onBackUp,
+}: ScanScreenProps) {
   const now = new Date();
   const todayKey = toDayKey(now);
   const todayMeals = meals.filter((meal) => meal.date === todayKey);
   const caloriesToday = todayMeals.reduce((total, meal) => total + meal.calories, 0);
+  const todayMacros = macrosByDay(meals)[todayKey] ?? { protein: 0, carbs: 0, fat: 0 };
   const remaining = Math.max(dailyGoal - caloriesToday, 0);
   const progress = Math.min(caloriesToday / dailyGoal, 1);
 
@@ -52,12 +80,23 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
     // Give up instead of leaving the screen on "Estimating calories..." when the server is unreachable.
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), ANALYZE_TIMEOUT_MS);
+    // Stays undefined when fetch itself throws, which is how we tell a network
+    // failure apart from a response carrying a (readable) error message.
+    let response: Response | undefined;
     try {
       const formData = new FormData();
       formData.append('photo', new File(uri));
-      const response = await fetch(`${apiUrl}/analyze`, { method: 'POST', body: formData, signal: controller.signal });
-      const payload: unknown = await response.json();
-      if (!response.ok) {
+      response = await fetch(`${apiUrl}/analyze`, { method: 'POST', body: formData, signal: controller.signal });
+      const payload: unknown = await response!.json();
+      // A scan limit is not a failure to explain away: say which limit it was
+      // and how long the wait is, in words rather than raw seconds.
+      if (response!.status === 429) {
+        setSelectedPhoto(null);
+        const limit = scanLimitFrom(response!.headers.get('Retry-After'), payload);
+        Alert.alert(limit.title, limit.message);
+        return;
+      }
+      if (!response!.ok) {
         const message = (payload as { error?: string }).error;
         throw new Error(message || 'The food analysis failed.');
       }
@@ -66,15 +105,22 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
       if (!items) throw new Error('The estimate came back without a usable calorie value. Try another photo.');
       setAnalysis(items);
     } catch (error) {
-      setSelectedPhoto(null);
-      Alert.alert(
-        'Could not analyze photo',
+      // Keep the photo so the user can retry the same shot instead of starting over.
+      // A failed scan ends at a dead end otherwise; the typed entry is the way
+      // out, so it sits in the alert instead of only on the panel behind it.
+      const message =
         controller.signal.aborted
           ? `The analysis server did not respond within ${ANALYZE_TIMEOUT_MS / 1000} seconds. Check that it is running and try again.`
-          : error instanceof Error
-            ? error.message
-            : 'Check that the analysis server is running.',
-      );
+          : response === undefined
+            ? 'The analysis server could not be reached. Check that it is running and try again.'
+            : error instanceof Error
+              ? error.message
+              : 'Check that the analysis server is running.';
+      Alert.alert('Could not analyze photo', message, [
+        { text: 'Cancel', style: 'cancel', onPress: () => setSelectedPhoto(null) },
+        { text: 'Add by hand', onPress: () => { setSelectedPhoto(null); onAddManual(); } },
+        { text: 'Retry', onPress: () => analyzePhoto(uri) },
+      ]);
     } finally {
       clearTimeout(timeoutId);
       setIsAnalyzing(false);
@@ -164,6 +210,25 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
             <Text style={styles.goalLink}>Goal {dailyGoal.toLocaleString()} kcal · Edit</Text>
           </Pressable>
         </View>
+        <View style={styles.macroRows}>
+          {MACRO_ROWS.map(({ key, label }) => {
+            const amount = todayMacros[key];
+            const goal = macroGoals[key];
+            return (
+              <View key={key}>
+                <View style={styles.macroTop}>
+                  <Text style={styles.macroLabel}>{label}</Text>
+                  <Text style={styles.macroValue}>{goal === null ? `${amount} g` : `${amount} / ${goal} g`}</Text>
+                </View>
+                {goal === null ? null : (
+                  <View style={styles.macroTrack}>
+                    <View style={[styles.macroFill, { width: `${Math.min(amount / goal, 1) * 100}%` }]} />
+                  </View>
+                )}
+              </View>
+            );
+          })}
+        </View>
       </View>
 
       <Text style={styles.sectionTitle}>Scan a meal</Text>
@@ -189,6 +254,10 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
             <Text style={styles.secondaryButtonText}>Choose photo</Text>
           </Pressable>
         </View>
+        {/* The log stays reachable when a scan is not: limit spent, server down, no camera. */}
+        <Pressable style={styles.manualButton} onPress={onAddManual} accessibilityRole="button">
+          <Text style={styles.manualButtonText}>Add without a photo</Text>
+        </Pressable>
       </View>
 
       {analysis && !isAnalyzing && (
@@ -196,7 +265,9 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
           <Text style={styles.cardLabel}>
             {analysis.length === 1 ? 'LIVE ESTIMATE' : `LIVE ESTIMATE · ${analysis.length} FOODS`}
           </Text>
-          {analysis.map((item, index) => (
+          {analysis.map((item, index) => {
+            const scaled = scaleEstimate(item, portion);
+            return (
             <View style={styles.resultItem} key={`${item.name}-${index}`}>
               <View style={styles.resultHeading}>
                 <View style={styles.resultNameWrap}>
@@ -208,8 +279,14 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
                 {Math.round(item.confidence * 100)}% confidence
                 {item.ingredients.length > 0 ? ` · ${item.ingredients.join(', ')}` : ''}
               </Text>
+              <Text style={styles.resultMacros}>
+                {(scaled?.protein ?? item.protein ?? 0)}g protein ·{' '}
+                {(scaled?.carbs ?? item.carbs ?? 0)}g carbs ·{' '}
+                {(scaled?.fat ?? item.fat ?? 0)}g fat
+              </Text>
             </View>
-          ))}
+            );
+          })}
           <View style={styles.portionRow}>
             <Text style={styles.portionLabel}>Portions</Text>
             <View style={styles.stepper}>
@@ -239,7 +316,7 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
 
       {todayMeals.length === 0 ? (
         <View style={styles.logEmpty}>
-          <Text style={styles.logEmptyText}>Nothing logged today yet. Scan a meal to start your daily total.</Text>
+          <Text style={styles.logEmptyText}>Nothing logged today yet. Scan a meal, or add one without a photo, to start your daily total.</Text>
         </View>
       ) : (
         <View style={styles.logList}>
@@ -260,6 +337,9 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
                 </Text>
                 <Text style={styles.entryDetail}>
                   {meal.portion === 1 ? timeLabel(meal.createdAt) : `${timeLabel(meal.createdAt)} · ${meal.portion}x`}
+                  {(meal.protein ?? 0) + (meal.carbs ?? 0) + (meal.fat ?? 0) > 0
+                    ? ` · ${meal.protein ?? 0}p ${meal.carbs ?? 0}c ${meal.fat ?? 0}f`
+                    : ''}
                 </Text>
               </View>
               <Text style={styles.entryCalories}>
@@ -278,6 +358,16 @@ export function ScanScreen({ meals, dailyGoal, onAddMeals, onRemoveMeal, onEditM
           ))}
         </View>
       )}
+
+      {/* The log lives on this phone only; this is the way out of that limit. */}
+      <Pressable
+        style={styles.backupButton}
+        onPress={onBackUp}
+        accessibilityRole="button"
+        accessibilityLabel="Back up or restore your meal log"
+      >
+        <Text style={styles.backupButtonText}>Back up or restore your log</Text>
+      </Pressable>
 
       <Text style={styles.disclaimer}>Calorie estimates are approximate. Check ingredients and portions for accuracy.</Text>
     </ScrollView>
@@ -304,6 +394,12 @@ const styles = StyleSheet.create({
   progressLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
   progressText: { color: '#9FB8A8', fontSize: 11, fontWeight: '600' },
   goalLink: { color: '#D8E7D7', fontSize: 11, fontWeight: '700', textDecorationLine: 'underline' },
+  macroRows: { marginTop: 14, gap: 9 },
+  macroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  macroLabel: { color: '#D8E7D7', fontSize: 11, fontWeight: '700' },
+  macroValue: { color: '#D8E7D7', fontSize: 11, fontWeight: '700' },
+  macroTrack: { height: 4, backgroundColor: colors.track, borderRadius: 4, marginTop: 5, overflow: 'hidden' },
+  macroFill: { height: '100%', backgroundColor: colors.amber, borderRadius: 4 },
   sectionTitle: { color: colors.ink, fontSize: 19, fontWeight: '800', marginBottom: 12 },
   scanPanel: { backgroundColor: colors.surface, borderRadius: 18, padding: 16, marginBottom: 14 },
   cameraMark: { width: 52, height: 52, borderRadius: 16, backgroundColor: colors.mint, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
@@ -317,6 +413,8 @@ const styles = StyleSheet.create({
   primaryButtonText: { color: colors.ink, fontWeight: '800', fontSize: 13 },
   secondaryButton: { backgroundColor: '#F1F3EE', paddingVertical: 12, paddingHorizontal: 12, borderRadius: 11, flex: 1, alignItems: 'center' },
   secondaryButtonText: { color: colors.green, fontWeight: '800', fontSize: 13 },
+  manualButton: { marginTop: 9, paddingVertical: 12, alignItems: 'center', borderRadius: 11, borderWidth: 1, borderColor: '#DDE3D9' },
+  manualButtonText: { color: colors.green, fontWeight: '800', fontSize: 13 },
   resultCard: { backgroundColor: colors.mint, borderRadius: 18, padding: 17, marginBottom: 26 },
   resultHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
   resultNameWrap: { flex: 1, paddingRight: 10 },
@@ -324,6 +422,7 @@ const styles = StyleSheet.create({
   resultName: { color: colors.ink, fontSize: 18, fontWeight: '800' },
   resultRange: { color: colors.amberDeep, fontSize: 16, fontWeight: '800' },
   confidence: { color: colors.muted, fontSize: 12, marginTop: 6 },
+  resultMacros: { color: colors.muted, fontSize: 11, marginTop: 4, fontWeight: '600' },
   portionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 17, paddingTop: 14, borderTopWidth: 1, borderTopColor: '#D5E1D3' },
   portionLabel: { color: colors.green, fontSize: 13, fontWeight: '700' },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 14 },
@@ -346,5 +445,14 @@ const styles = StyleSheet.create({
   entryKcal: { color: colors.faint, fontSize: 10, fontWeight: '600' },
   removeButton: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#F4F1EA', alignItems: 'center', justifyContent: 'center', marginLeft: 10 },
   removeGlyph: { color: '#9AA39D', fontSize: 11, fontWeight: '800' },
+  backupButton: {
+    marginTop: 18,
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: '#DDE3D9',
+  },
+  backupButtonText: { color: colors.green, fontWeight: '800', fontSize: 13 },
   disclaimer: { color: '#9AA39D', fontSize: 10, lineHeight: 15, textAlign: 'center', marginTop: 20, paddingHorizontal: 20 },
 });

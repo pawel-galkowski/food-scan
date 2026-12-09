@@ -11,6 +11,16 @@ const MAX_ITEMS_PER_SCAN = limits.maxItemsPerScan;
 export const MIN_PORTION = 0.5;
 export const MAX_PORTION = 3;
 
+/** A macro amount in grams: a finite, non-negative number rounded to a whole
+ * gram. Anything else becomes null so callers can drop it instead of storing a
+ * value that would poison the totals. */
+export function normalizeMacro(value: unknown): number | null {
+  const numeric = typeof value === 'string' ? Number(value) : value;
+  if (typeof numeric !== 'number' || !Number.isFinite(numeric)) return null;
+  const rounded = Math.round(numeric);
+  return rounded < 0 ? null : rounded;
+}
+
 /**
  * Accepts only a usable calorie count: a finite number that rounds to an
  * integer inside the supported per-meal range. Anything else returns null so
@@ -52,6 +62,9 @@ function normalizeEstimateItem(value: unknown): MealDraft | null {
 
   const caloriesLow = Math.min(low, high);
   const caloriesHigh = Math.max(low, high);
+  const protein = normalizeMacro(raw.protein);
+  const carbs = normalizeMacro(raw.carbs);
+  const fat = normalizeMacro(raw.fat);
   const ingredients = Array.isArray(raw.ingredients)
     ? raw.ingredients.filter((item): item is string => typeof item === 'string').slice(0, 8)
     : [];
@@ -63,6 +76,9 @@ function normalizeEstimateItem(value: unknown): MealDraft | null {
     calories: Math.round((caloriesLow + caloriesHigh) / 2),
     caloriesLow,
     caloriesHigh,
+    protein: protein ?? 0,
+    carbs: carbs ?? 0,
+    fat: fat ?? 0,
     portion: 1,
     ingredients,
     confidence: Math.min(Math.max(confidenceValue, 0), 1),
@@ -95,6 +111,7 @@ export function scaleEstimate(item: MealDraft, portion: number): MealDraft | nul
   // kcal is clipped, not dropped, so the saved entry still shows a range.
   const bound = (value: number) =>
     Math.min(MAX_MEAL_CALORIES, Math.max(MIN_MEAL_CALORIES, Math.round(value * portion)));
+  const macro = (value: number | undefined) => Math.max(0, Math.round((value ?? 0) * portion));
 
   return {
     ...item,
@@ -102,5 +119,8 @@ export function scaleEstimate(item: MealDraft, portion: number): MealDraft | nul
     portion: normalizePortion(portion) ?? 1,
     caloriesLow: bound(item.caloriesLow ?? item.calories),
     caloriesHigh: bound(item.caloriesHigh ?? item.calories),
+    protein: macro(item.protein),
+    carbs: macro(item.carbs),
+    fat: macro(item.fat),
   };
 }

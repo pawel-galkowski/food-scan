@@ -6,7 +6,7 @@ import test from 'node:test';
 import type { MealDraft } from './types';
 
 // The URL form is what Node's type stripping accepts for a .ts source; the cast keeps it typed.
-const { scaleEstimate } = (await import(new URL('./nutrition.ts', import.meta.url).href)) as typeof import('./nutrition');
+const { normalizeMacro, scaleEstimate } = (await import(new URL('./nutrition.ts', import.meta.url).href)) as typeof import('./nutrition');
 
 /** One scanned item as the app holds it: 500–700 kcal, midpoint 600, one portion. */
 const burger: MealDraft = {
@@ -54,4 +54,33 @@ test('refuses a portion that would break the per-entry limit', () => {
   assert.equal(scaleEstimate(platter, 2), null);
   // The limit applies to the scaled number, not the scanned one.
   assert.deepEqual(numbers(scaleEstimate(platter, 1)), [4000, 3800, 4200, 1]);
+});
+
+test('normalizes a macro to a non-negative whole gram', () => {
+  assert.equal(normalizeMacro(3.6), 4);
+  assert.equal(normalizeMacro('2'), 2);
+  assert.equal(normalizeMacro(0), 0);
+  assert.equal(normalizeMacro(-1), null);
+  assert.equal(normalizeMacro('abc'), null);
+  assert.equal(normalizeMacro(Number.POSITIVE_INFINITY), null);
+  assert.equal(normalizeMacro(null), null);
+});
+
+test('scales macros with the chosen portion', () => {
+  const item: MealDraft = {
+    ...burger,
+    protein: 20,
+    carbs: 30,
+    fat: 10,
+  };
+
+  const scaled = scaleEstimate(item, 2);
+  assert.deepEqual([scaled?.protein, scaled?.carbs, scaled?.fat], [40, 60, 20]);
+  assert.deepEqual([scaleEstimate(item, 0.5)?.protein, scaleEstimate(item, 0.5)?.carbs, scaleEstimate(item, 0.5)?.fat], [10, 15, 5]);
+});
+
+test('keeps a missing macro at zero when scaling', () => {
+  const item: MealDraft = { ...burger };
+  const scaled = scaleEstimate(item, 2);
+  assert.deepEqual([scaled?.protein, scaled?.carbs, scaled?.fat], [0, 0, 0]);
 });

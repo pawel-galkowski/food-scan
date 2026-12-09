@@ -142,3 +142,26 @@ test('keeps calories inside the shared per-meal ceiling', () => {
     'Family Platter 5000-5000',
   ]);
 });
+
+test('keeps macros as non-negative whole grams', () => {
+  const [entry] = normalizeItems([item('Rice', 100, 200, { protein: 3.6, carbs: -2, fat: 'abc' })]);
+  assert.deepEqual([entry.protein, entry.carbs, entry.fat], [4, 0, 0]);
+});
+
+test('keeps the larger macro when merging duplicate dishes', () => {
+  const [merged] = normalizeItems([
+    item('Cheeseburger', 500, 700, { protein: 20, carbs: 30, fat: 10 }),
+    item('Cheeseburger', 520, 720, { protein: 24, carbs: 28, fat: 12 }),
+  ]);
+  assert.deepEqual([merged.protein, merged.carbs, merged.fat], [24, 30, 12]);
+});
+
+test('folds condiment macros into the largest dish', () => {
+  const plate = normalizeItems([
+    item('Grilled Salmon', 300, 400, { protein: 30, carbs: 0, fat: 12 }),
+    item('Cheeseburger', 500, 700, { protein: 25, carbs: 40, fat: 20 }),
+    item('Ketchup', 15, 30, { protein: 0, carbs: 3, fat: 0 }),
+  ]);
+  const burger = plate.find((entry) => entry.name === 'Cheeseburger');
+  assert.deepEqual([burger.protein, burger.carbs, burger.fat], [25, 43, 20]);
+});
