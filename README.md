@@ -71,7 +71,7 @@ The app needs the camera (or photo library) permission. On a machine without a r
 npm test
 ```
 
-66 `node:test` cases that need no API key and no network:
+70 `node:test` cases that need no API key and no network:
 
 - `server/items.test.mjs` — duplicate merging, the condiment fold, and the head-word guard that keeps `Ketchup Chips` a dish while folding `Ketchup`.
 - `server/rate-limit.test.mjs` — the scan limits: the allowed count, the wait the oldest slot imposes, the window sliding rather than resetting in blocks, per-client budgets, the one-second floor on `Retry-After`, and the daily cap holding even when the minute budget is free.
