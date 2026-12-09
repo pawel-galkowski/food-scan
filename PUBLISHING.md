@@ -26,9 +26,13 @@ The phone cannot reach `localhost` or `10.0.2.2` once the app leaves your machin
 
 ## 2. Point the app at that address
 
-- [ ] Add `EXPO_PUBLIC_API_URL=https://food-scan-api.example.com` to the build environment (EAS environment variables).
-- [ ] Make a release build fail when the variable is missing, instead of falling back to `10.0.2.2`. Right now `src/api.ts` falls back to the emulator address, which is useless on a real phone.
-- [ ] Keep the emulator and simulator defaults for development only.
+The repository now enforces it: `app.config.js` stops a release build when `EXPO_PUBLIC_API_URL` is missing or has no `http://` / `https://` prefix, and `src/api.ts` throws in a release bundle that has no value. The `10.0.2.2` and `localhost` fallbacks stay for development only.
+
+- [x] Keep the emulator and simulator defaults for development only.
+- [x] Make a release build fail when the variable is missing, instead of falling back to `10.0.2.2`.
+- [ ] Create the build variable for the `preview` environment (needs an Expo account and `eas login`):
+      `eas env:set --name EXPO_PUBLIC_API_URL --value https://food-scan-api.onrender.com --environment preview --visibility plaintext`
+- [ ] Run `eas build -p android --profile preview`. The `preview` profile in `eas.json` reads the `preview` environment and makes an APK.
 
 ## 3. Fill in the app identity
 
@@ -40,8 +44,8 @@ The phone cannot reach `localhost` or `10.0.2.2` once the app leaves your machin
 ## 4. Make the first build
 
 - [ ] Create a free Expo account and run `eas init`, then `eas build:configure`.
-- [ ] Add an `eas.json` profile that builds an installable APK for Android:
-      `"preview": { "distribution": "internal", "android": { "buildType": "apk" } }`.
+- [x] `eas.json` holds the `preview` profile: `distribution: internal`, `environment: preview` and `android.buildType: apk`.
+- [ ] Add `android.package` if you want another name than `com.pawelgalkowski.foodscan`. It cannot change after the first install.
 - [ ] Run `eas build -p android --profile preview`. The free plan can do this; check the current build quota on `expo.dev/pricing`.
 - [ ] Save the Android keystore and its password. Losing them means you cannot update the app you already installed.
 - [ ] Install the APK on the phone from the build page link, or with `adb install`. Allow "install unknown apps" for the browser or file manager you use.
@@ -87,3 +91,11 @@ The phone cannot reach `localhost` or `10.0.2.2` once the app leaves your machin
 - [ ] Add a `CHANGELOG.md` or a release note per APK, so an installed copy can be matched to a version.
 - [ ] Check the license before a public release. `LICENSE` is PolyForm Strict 1.0.0: it lets people read and run the code, but not redistribute it or publish their own version. That is fine for an app you publish yourself, and it stops others from shipping a copy.
 - [ ] Update `README.md` with the release steps and the real API URL variable, and drop the "nothing is committed" note from `NEXT-STEPS.md` now that the backlog is on the remote.
+
+## 5. Continuous integration and delivery
+
+- [ ] Add the `EXPO_TOKEN` secret to the GitHub repository (Settings -> Secrets and variables -> Actions). Create the token at https://expo.dev/accounts/[account]/settings/access-tokens.
+- [ ] The `CI` workflow runs on every pull request and push to `main`: `npm ci`, `npm test`, `tsc --noEmit`, and a release-mode Expo config check.
+- [ ] The `EAS Build (Android preview)` workflow runs on pushes to `main` that touch app code, and on manual dispatch. It builds an Android APK with the `preview` profile.
+- [ ] Render deploys the analysis service automatically when `main` changes, because the service is connected to this repository. No extra step is needed.
+- [ ] Add `GEMINI_API_KEY` only in the Render dashboard, never in GitHub secrets or the repository.

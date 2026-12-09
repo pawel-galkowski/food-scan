@@ -60,6 +60,7 @@ Where the app looks for the service:
 - Android emulator: `http://10.0.2.2:3001` (the emulator's alias for the host).
 - iOS simulator and web: `http://localhost:3001`.
 - A physical phone: set `EXPO_PUBLIC_API_URL=http://<your-computer-ip>:3001` before `npm start`, because the phone cannot reach your `localhost`, and start the service with `HOST=0.0.0.0` so it accepts connections from the network.
+- A release build has no fallback. Without `EXPO_PUBLIC_API_URL`, `app.config.js` stops the build with an error, and a release bundle made another way throws when `src/api.ts` loads. The `10.0.2.2` and `localhost` addresses are for development only.
 
 The service listens on `127.0.0.1` unless `HOST` says otherwise, so by default only this machine can reach it. `/analyze` has no authentication and spends your Gemini quota on every call, which is why exposing it is an explicit opt-in: use `HOST=0.0.0.0` (or one interface address) only on a network you trust, and never on a public one. The startup log warns when the bound address is not loopback. `/analyze` also accepts only 10 requests per minute from one client address and answers `429` with a `Retry-After` header beyond that, so a LAN client cannot drain the model quota. A second budget caps one client at 50 scans per rolling 24 hours, which is what stops a slow burn across a day; tune them with `RATE_LIMIT_MAX_REQUESTS`, `RATE_LIMIT_WINDOW_MS` and `RATE_LIMIT_MAX_SCANS_PER_DAY`.
 
