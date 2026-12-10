@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { BackupContents } from './src/backup';
@@ -9,7 +9,10 @@ import { GoalEditor } from './src/components/GoalEditor';
 import { MealEditor } from './src/components/MealEditor';
 import { toDayKey } from './src/date';
 import { DEFAULT_DAILY_GOAL, NO_MACRO_GOALS, type MacroGoals } from './src/goals';
+import { apiUrl } from './src/api';
 import { normalizeCalories, normalizePortion } from './src/nutrition';
+import { APP_VERSION } from './src/version';
+import { checkForUpdate } from './src/updateCheck';
 import { CalendarScreen } from './src/screens/CalendarScreen';
 import { ScanScreen } from './src/screens/ScanScreen';
 import {
@@ -80,6 +83,30 @@ function Root() {
       })
       .catch((error) => console.warn('Could not read the macro goals', error));
 
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Tell an older install that a newer APK exists, so the user can update.
+  useEffect(() => {
+    let active = true;
+    checkForUpdate(apiUrl, APP_VERSION).then((update) => {
+      if (!active || !update) return;
+      Alert.alert(
+        'Update available',
+        `Version ${update.version} is available. Update to get the latest fixes.`,
+        [
+          { text: 'Later', style: 'cancel' },
+          {
+            text: 'Download',
+            onPress: () => {
+              if (update.downloadUrl) Linking.openURL(update.downloadUrl).catch(() => {});
+            },
+          },
+        ],
+      );
+    });
     return () => {
       active = false;
     };

@@ -88,6 +88,16 @@ function limitScans(request, response, next) {
 
 app.get('/health', (_request, response) => response.json({ ok: true }));
 
+// Tells an installed copy which version is current, so it can prompt the user
+// to download a newer APK. The values come from the environment so a release
+// only needs a dashboard change, not a redeploy of code.
+app.get('/version', (_request, response) =>
+  response.json({
+    version: process.env.APP_VERSION || '1.0.0',
+    downloadUrl: process.env.APP_DOWNLOAD_URL || 'https://github.com/pawel-galkowski/food-scan/releases/latest',
+  }),
+);
+
 app.post('/analyze', limitScans, upload.single('photo'), async (request, response) => {
   if (!process.env.GEMINI_API_KEY) {
     return response.status(500).json({ error: 'GEMINI_API_KEY is not configured on the server.' });
