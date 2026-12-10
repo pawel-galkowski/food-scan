@@ -6,7 +6,9 @@ import test from 'node:test';
 import type { MealDraft } from './types';
 
 // The URL form is what Node's type stripping accepts for a .ts source; the cast keeps it typed.
-const { normalizeMacro, scaleEstimate } = (await import(new URL('./nutrition.ts', import.meta.url).href)) as typeof import('./nutrition');
+const { guessedNameHint, normalizeMacro, scaleEstimate } = (await import(
+  new URL('./nutrition.ts', import.meta.url).href
+)) as typeof import('./nutrition');
 
 /** One scanned item as the app holds it: 500–700 kcal, midpoint 600, one portion. */
 const burger: MealDraft = {
@@ -21,6 +23,14 @@ const burger: MealDraft = {
 
 const numbers = (item: MealDraft | null) =>
   item && [item.calories, item.caloriesLow, item.caloriesHigh, item.portion];
+
+test('joins the names a failed scan recognised into one field', () => {
+  assert.equal(guessedNameHint(['Iced coffee', ' Whiskey ']), 'Iced coffee, Whiskey');
+  assert.equal(guessedNameHint(['Coffee', '', 42, null]), 'Coffee');
+  assert.equal(guessedNameHint([]), '');
+  assert.equal(guessedNameHint(undefined), '');
+  assert.equal(guessedNameHint('Coffee'), '');
+});
 
 test('scales the range and the midpoint together', () => {
   const doubled = scaleEstimate(burger, 2);

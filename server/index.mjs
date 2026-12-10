@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import express from 'express';
 import multer from 'multer';
 
-import { normalizeItems } from './items.mjs';
+import { guessedNames, normalizeItems } from './items.mjs';
 import { createScanLimiter } from './rate-limit.mjs';
 
 // Shared with the app at shared/limits.json so the two cannot drift apart.
@@ -49,7 +49,7 @@ const analysisSchema = {
 };
 
 const ANALYSIS_PROMPT =
-  'Analyze this food photo. Return only JSON with an items array. Give every distinct main food on the plate its own item - a burger and fries are two items, never one blended estimate. Count small condiments such as ketchup, sauces, dips or dressings inside the dish they come with instead of listing them separately. Each item needs name (string), minCalories and maxCalories (numbers for the visible portion, a realistic range that covers portion-size and recipe uncertainty), protein, carbs and fat (numbers, grams of each macro for the visible portion), ingredients (array of short strings) and confidence (number from 0 to 1). Be conservative: when the portion is unclear, widen the range instead of guessing.';
+  'Analyze this food photo. Return only JSON with an items array. Give every distinct main food on the plate its own item - a burger and fries are two items, never one blended estimate. Include drinks as items of their own: coffee, tea, juice, soda, beer, wine and spirits count as food here, even a small pour. Alcohol is a food item: whisky, bourbon, rum, vodka and gin each get their own item at about 70 kcal per 30 ml, and a glass of amber spirits is spirits, not syrup or sweetener. Never leave out something you can see because its portion is small, and never fold a drink into another item. Count small condiments such as ketchup, sauces, dips or dressings inside the dish they come with instead of listing them separately. Each item needs name (string), minCalories and maxCalories (numbers for the visible portion, a realistic range that covers portion-size and recipe uncertainty), protein, carbs and fat (numbers, grams of each macro for the visible portion), ingredients (array of short strings) and confidence (number from 0 to 1). Be conservative: when the portion or the drink is unclear, widen the range and lower the confidence instead of guessing or leaving the item out.';
 
 // /analyze spends the owner's Gemini quota on every call, so a client gets only
 // so many scans per window. The counting lives in rate-limit.mjs so it can be
@@ -66,6 +66,10 @@ const SCAN_REFUSALS = {
   day: 'Daily scan limit reached for this device.',
   window: 'Too many scans from this device.',
 };
+
+/** "Iced coffee and whiskey", so an error can name what the photo showed. */
+const listInWords = (names) =>
+  names.length <= 1 ? names[0] ?? '' : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
 /** Refuses a scan before the upload is parsed, so a flood costs no memory. */
 function limitScans(request, response, next) {
@@ -121,8 +125,15 @@ app.post('/analyze', limitScans, upload.single('photo'), async (request, respons
     // Reject implausible results here so the app never offers them for saving.
     const items = normalizeItems(result?.items);
     if (items.length === 0) {
-      return response.status(502).json({
-        error: `Vision service returned an unusable estimate (expected food names with ${minMealCalories}-${maxMealCalories} kcal ranges). Try another photo.`,
+      // Nothing is storable, but the model may still have seen a drink or a side.
+      // Naming what it saw lets the app open a typed entry with that name, so a
+      // photo the estimate cannot size does not end in a blank field.
+      const guesses = guessedNames(result?.items);
+      return response.status(422).json({
+        error: guesses.length
+          ? `The photo may show ${listInWords(guesses)}, but the estimate had no usable calorie range (expected ${minMealCalories}-${maxMealCalories} kcal). Add the name and the calories by hand.`
+          : 'The photo did not show food the estimate could size. Add the name and the calories by hand.',
+        guesses,
       });
     }
 

@@ -85,6 +85,20 @@ function normalizeEstimateItem(value: unknown): MealDraft | null {
   };
 }
 
+/** The names an /analyze error says the photo may show, joined into the one name
+ * field of the meal editor, or '' when the server named nothing. */
+export function guessedNameHint(value: unknown): string {
+  if (!Array.isArray(value)) return '';
+
+  const names = value
+    .filter((item): item is string => typeof item === 'string')
+    .map((name) => name.trim().slice(0, 120))
+    .filter((name) => name.length > 0)
+    .slice(0, MAX_ITEMS_PER_SCAN);
+
+  return names.join(', ');
+}
+
 /** Turns an /analyze response into one draft per food on the plate, or null when
  * nothing usable came back. */
 export function normalizeEstimate(value: unknown): MealDraft[] | null {

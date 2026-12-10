@@ -98,7 +98,7 @@ POST /analyze        multipart/form-data, field name: photo
         ] }
 ```
 
-The reply is constrained by a response schema, so the model cannot answer with prose. Failures are explicit: `400` for a missing photo, `500` when `GEMINI_API_KEY` is not configured, `502` when the vision service or the estimate is unusable, and `429` when one client exceeds the scan limit. That `429` body also names the budget in `reason` (`window` or `day`), and the app words it as a scan limit with the wait from `Retry-After` instead of showing a generic error. Uploaded photos are held in memory for the request and are never written to disk.
+The reply is constrained by a response schema, so the model cannot answer with prose. Failures are explicit: `400` for a missing photo, `500` when `GEMINI_API_KEY` is not configured, `502` when the vision service fails, `422` when the photo came back with no storable calories, and `429` when one client exceeds the scan limit. The `422` body carries `guesses`, the names the model did report, so the app opens a typed entry with the drink or dish already named. A result with confidence below 60% says on the card that the estimate is a guess. That `429` body also names the budget in `reason` (`window` or `day`), and the app words it as a scan limit with the wait from `Retry-After` instead of showing a generic error. Uploaded photos are held in memory for the request and are never written to disk.
 
 ## Project layout
 

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '../theme';
 
@@ -16,7 +16,13 @@ type SheetModalProps = {
 };
 
 /** The card both editors share: dimmed backdrop, heading, fields, an optional
- * error line and a Cancel / confirm pair. Validating and saving is the caller's job. */
+ * error line and a Cancel / confirm pair. Validating and saving is the caller's job.
+ *
+ * The app draws edge-to-edge, so the window does not resize for the keyboard.
+ * KeyboardAvoidingView lifts the card and ScrollView keeps the fields and buttons
+ * reachable; `keyboardShouldPersistTaps` lets a tap reach a button while the
+ * keyboard is up, so the user never has to press Back, which would cancel the
+ * sheet. */
 export function SheetModal({
   eyebrow,
   title,
@@ -29,8 +35,13 @@ export function SheetModal({
 }: SheetModalProps) {
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
-      <View style={styles.backdrop}>
-        <View style={styles.card}>
+      <KeyboardAvoidingView style={styles.backdrop} behavior="padding">
+        <ScrollView
+          contentContainerStyle={styles.scrollBody}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.card}>
           <Text style={styles.eyebrow}>{eyebrow}</Text>
           <Text style={styles.title}>{title}</Text>
           {description ? <Text style={styles.description}>{description}</Text> : null}
@@ -39,16 +50,17 @@ export function SheetModal({
 
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
-          <View style={styles.actions}>
-            <Pressable style={styles.cancelButton} onPress={onCancel}>
-              <Text style={styles.cancelText}>Cancel</Text>
-            </Pressable>
-            <Pressable style={styles.confirmButton} onPress={onConfirm}>
-              <Text style={styles.confirmText}>{confirmLabel}</Text>
-            </Pressable>
+            <View style={styles.actions}>
+              <Pressable style={styles.cancelButton} onPress={onCancel}>
+                <Text style={styles.cancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable style={styles.confirmButton} onPress={onConfirm}>
+                <Text style={styles.confirmText}>{confirmLabel}</Text>
+              </Pressable>
+            </View>
           </View>
-        </View>
-      </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -72,7 +84,8 @@ export const fieldStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(23, 53, 45, 0.55)', justifyContent: 'center', padding: 22 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(23, 53, 45, 0.55)' },
+  scrollBody: { flexGrow: 1, justifyContent: 'center', padding: 22 },
   card: { backgroundColor: colors.cream, borderRadius: 20, padding: 22 },
   eyebrow: { color: colors.muted, fontSize: 10, letterSpacing: 1.4, fontWeight: '800', marginBottom: 6 },
   title: { color: colors.ink, fontSize: 21, fontWeight: '800' },

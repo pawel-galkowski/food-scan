@@ -1,0 +1,42 @@
+appId: com.pawelgalkowski.foodscan
+name: Smoke - launch, empty log and tab navigation
+tags:
+  - smoke
+---
+# Start from a clean log so the empty states below are predictable.
+- launchApp:
+    clearState: true
+
+# The app shows "Loading your meal log…" for a moment only, so wait for the
+# screen that comes after it instead of asserting the loading text.
+- assertVisible: "What are you eating?"
+- assertVisible: "Take photo"
+- assertVisible: "Choose photo"
+- assertVisible: "Add without a photo"
+- assertVisible: ".*Nothing logged today yet.*"
+- assertVisible: "Goal 2,200 kcal · Edit"
+- assertVisible: "^0 items$"
+
+# The backup button sits below the fold, so scroll to it.
+- scrollUntilVisible:
+    element:
+      text: "Back up or restore your meal log"
+    direction: DOWN
+
+# Calendar tab.
+- tapOn: "^Calendar$"
+- assertVisible: "^CALORIE CALENDAR$"
+- assertVisible: "^MONTH TOTAL$"
+- assertVisible: "^Today$"
+- assertVisible: "^SELECTED WEEK$"
+
+# The day card is below the week bars.
+- scrollUntilVisible:
+    element:
+      text: ".*No meals logged on this day.*"
+    direction: DOWN
+
+# Back to the scan tab.
+- tapOn: "^Scan$"
+- assertVisible: "^TODAY'S INTAKE$"
+- assertVisible: "Goal 2,200 kcal · Edit"

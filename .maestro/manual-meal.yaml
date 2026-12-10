@@ -1,0 +1,64 @@
+appId: com.pawelgalkowski.foodscan
+name: Manual entry - add, edit and remove a meal
+tags:
+  - log
+---
+# The sheet has no scroll area and the keyboard covers its buttons, so hideKeyboard
+# is not an option: it sends Back, which closes the modal. The meal name field runs
+# save on the Done key (returnKeyType "done", onSubmitEditing), so the flow saves
+# from there. waitForAnimationToEnd gives the number pad time to attach, otherwise
+# the first typed digit is lost.
+
+- launchApp:
+    clearState: true
+
+# Add a meal with no photo.
+- tapOn: "Add without a photo"
+- assertVisible: "^MANUAL ENTRY$"
+- tapOn: "Meal name"
+- waitForAnimationToEnd
+- inputText: "Test meal"
+- tapOn: "Total calories"
+- waitForAnimationToEnd
+# The first character typed after a tap is lost while the field takes focus, so
+# type a throwaway character, erase it, then type the value.
+- inputText: "0"
+- eraseText
+- inputText: "300"
+- assertVisible: "^300$"
+- tapOn: "Protein grams"
+- waitForAnimationToEnd
+- inputText: "0"
+- eraseText
+- inputText: "20"
+- assertVisible: "^20$"
+- tapOn: "Meal name"
+- waitForAnimationToEnd
+- pressKey: Enter
+
+# It lands in the log and in the totals.
+- assertVisible: "Test meal"
+- assertVisible: "^1 item$"
+- assertVisible: "^300 .*kcal$"
+
+# Fix the calories of the saved entry.
+- tapOn: "Edit Test meal"
+- assertVisible: "^EDIT MEAL$"
+- tapOn: "Total calories"
+- waitForAnimationToEnd
+- inputText: "0"
+- eraseText
+- inputText: "350"
+- assertVisible: "^350$"
+- tapOn: "Meal name"
+- waitForAnimationToEnd
+- pressKey: Enter
+- assertVisible: "Test meal"
+- assertVisible: "^350 .*kcal$"
+
+# Remove it, and the day goes back to empty.
+- tapOn: "Remove Test meal"
+- assertVisible: "Remove this meal?"
+- tapOn: "^Remove$"
+- assertVisible: ".*Nothing logged today yet.*"
+- assertVisible: "^0 items$"

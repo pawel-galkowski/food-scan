@@ -168,6 +168,26 @@ function foldCondiments(items) {
   );
 }
 
+/** The names the model reported, even when their calorie ranges were unusable. A
+ * drink the estimate could not size is still worth naming: the app opens a typed
+ * entry with that name instead of a blank field. */
+export function guessedNames(rawItems) {
+  const seen = new Set();
+  const names = [];
+
+  for (const value of Array.isArray(rawItems) ? rawItems : []) {
+    if (!value || typeof value !== 'object') continue;
+    const name = typeof value.name === 'string' ? value.name.trim().slice(0, 120) : '';
+    if (!name || seen.has(name.toLowerCase())) continue;
+
+    seen.add(name.toLowerCase());
+    names.push(name);
+    if (names.length === maxItemsPerScan) break;
+  }
+
+  return names;
+}
+
 /** Turns the model's raw items into what the app offers: a few distinct foods,
  * with duplicate names merged and condiments folded into the dish they came with. */
 export function normalizeItems(rawItems) {

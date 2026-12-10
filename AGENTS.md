@@ -35,3 +35,13 @@ EMU="$LOCALAPPDATA/Android/Sdk/emulator/emulator.exe"
 - Verified headless: boot, `adb exec-out screencap` shows the real app UI, "Take photo" captures the imagefile still, and the whole scan/crop/log flow works.
 - If a launch hangs, kill it before retrying (check `tasklist` for `emulator.exe` and `qemu-system-x86_64.exe`; kill the recorded PIDs, never by name pattern).
 - Boot readiness: `grep "Boot completed"` in the emulator log, then `adb devices` showing `emulator-5554 device`.
+- Tapping "Take photo" once killed the emulator (`device 'emulator-5554' not found`) on a normal AVD start. Boot with the imagefile camera above before a scan check.
+
+## Builds go to G:, never C:
+
+C: is the system disk and has reached 0 bytes free, which stops the Gradle build with `java.io.IOException: Za mało miejsca na dysku` (not enough disk space). Keep every build file on G:.
+
+- Build with `scripts/android-build.sh`. It sets `GRADLE_USER_HOME`, `TMPDIR`, `TEMP` and `TMP` to `/g/build-cache`.
+- Never run `./gradlew` from `android/` with the default environment: that writes the Gradle home and the CMake work to C:.
+- The Android SDK (`%LOCALAPPDATA%/Android/Sdk`) and the AVD stay on C: and are only read. Do not delete them to free space; delete `/g/build-cache/*` or Gradle caches instead.
+- To free space on C:, the Gradle cache (`~/.gradle/caches`) is safe to delete. Ask the user first.

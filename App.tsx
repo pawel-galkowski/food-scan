@@ -41,6 +41,8 @@ function Root() {
   const [isBackingUp, setIsBackingUp] = useState(false);
   /** The meal sheet: 'new' for a typed entry, a saved meal to edit, null when closed. */
   const [mealSheet, setMealSheet] = useState<Meal | 'new' | null>(null);
+  /** The name a typed entry starts with: what a failed scan still recognised. */
+  const [newMealName, setNewMealName] = useState('');
   /** The stored log could not be read; saying so keeps the empty screen from
    * claiming that nothing was logged. */
   const [logUnreadable, setLogUnreadable] = useState(false);
@@ -202,7 +204,10 @@ function Root() {
               onRemoveMeal={removeMeal}
               onEditMeal={setMealSheet}
               onEditGoal={() => setIsEditingGoal(true)}
-              onAddManual={() => setMealSheet('new')}
+              onAddManual={(nameHint) => {
+                setNewMealName(nameHint ?? '');
+                setMealSheet('new');
+              }}
               onBackUp={() => setIsBackingUp(true)}
             />
           ) : (
@@ -242,6 +247,7 @@ function Root() {
         {mealSheet ? (
           <MealEditor
             meal={mealSheet === 'new' ? undefined : mealSheet}
+            initialName={mealSheet === 'new' ? newMealName : undefined}
             onCancel={() => setMealSheet(null)}
             onSave={(edit) => {
               if (mealSheet === 'new') addMealByHand(edit);

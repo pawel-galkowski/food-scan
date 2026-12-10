@@ -1,0 +1,58 @@
+appId: com.pawelgalkowski.foodscan
+name: Calendar - a logged meal shows in the day and week totals
+tags:
+  - calendar
+---
+- launchApp:
+    clearState: true
+
+# Log one meal for today, saved with the Done key (see manual-meal.yaml).
+- tapOn: "Add without a photo"
+- tapOn: "Meal name"
+- waitForAnimationToEnd
+- inputText: "Oatmeal"
+- tapOn: "Total calories"
+- waitForAnimationToEnd
+# The first character typed after a tap is lost while the field takes focus, so
+# type a throwaway character, erase it, then type the value.
+- inputText: "0"
+- eraseText
+- inputText: "450"
+- assertVisible: "^450$"
+- tapOn: "Meal name"
+- waitForAnimationToEnd
+- pressKey: Enter
+- assertVisible: "^1 item$"
+
+# The month total counts it. The day count follows the calendar, so match the number
+# of days logged rather than a fixed total.
+- tapOn: "^Calendar$"
+- assertVisible: "^MONTH TOTAL$"
+- assertVisible: "^1 of [0-9]+ days logged$"
+
+# The day card sits below the week bars.
+- scrollUntilVisible:
+    element:
+      text: "Oatmeal"
+    direction: DOWN
+- assertVisible: "^450 .*kcal$"
+
+# Moving to another month and back keeps today selected.
+- scrollUntilVisible:
+    element:
+      text: "^CALORIE CALENDAR$"
+    direction: UP
+- tapOn: "‹"
+- assertVisible: "November 2026"
+- tapOn: "^Today$"
+- assertVisible: "December 2026"
+
+# The entry can be opened from the calendar too.
+- scrollUntilVisible:
+    element:
+      text: "Edit Oatmeal"
+    direction: DOWN
+- tapOn: "Edit Oatmeal"
+- assertVisible: "^EDIT MEAL$"
+- tapOn: "Cancel"
+- assertVisible: "Oatmeal"

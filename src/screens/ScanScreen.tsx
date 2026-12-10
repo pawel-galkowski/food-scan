@@ -7,7 +7,7 @@ import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'rea
 import { apiUrl } from '../api';
 import { toDayKey } from '../date';
 import type { MacroGoals } from '../goals';
-import { MAX_MEAL_CALORIES, normalizeEstimate, scaleEstimate, stepPortion } from '../nutrition';
+import { MAX_MEAL_CALORIES, guessedNameHint, normalizeEstimate, scaleEstimate, stepPortion } from '../nutrition';
 import { scanLimitFrom } from '../scan-limit';
 import { colors } from '../theme';
 import { macrosByDay } from '../stats';
@@ -16,6 +16,9 @@ import type { Meal, MealDraft } from '../types';
 const greetingFor = (hour: number) => (hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening');
 
 const ANALYZE_TIMEOUT_MS = 25_000;
+
+/** Below this, the estimate is a guess: the card says so before the user saves it. */
+const LOW_CONFIDENCE = 0.6;
 
 /** Protein first: it is the macro most people track against a target. */
 const MACRO_ROWS = [
@@ -45,7 +48,9 @@ type ScanScreenProps = {
   onRemoveMeal: (id: string) => void;
   onEditMeal: (meal: Meal) => void;
   onEditGoal: () => void;
-  onAddManual: () => void;
+  /** Opens the typed entry. `nameHint` fills the name field with what a failed scan
+   * still recognised, so the user does not start from an empty box. */
+  onAddManual: (nameHint?: string) => void;
   onBackUp: () => void;
 };
 
@@ -83,6 +88,8 @@ export function ScanScreen({
     // Stays undefined when fetch itself throws, which is how we tell a network
     // failure apart from a response carrying a (readable) error message.
     let response: Response | undefined;
+    // What the server says the photo may show when it cannot size it.
+    let nameHint = '';
     try {
       const formData = new FormData();
       formData.append('photo', new File(uri));
@@ -97,7 +104,8 @@ export function ScanScreen({
         return;
       }
       if (!response!.ok) {
-        const message = (payload as { error?: string }).error;
+        const { error: message, guesses } = payload as { error?: string; guesses?: unknown };
+        nameHint = guessedNameHint(guesses);
         throw new Error(message || 'The food analysis failed.');
       }
 
@@ -116,9 +124,17 @@ export function ScanScreen({
             : error instanceof Error
               ? error.message
               : 'Check that the analysis server is running.';
+      // A drink the estimate could not size still has a name; carry it into the
+      // typed entry so the user only adds the calories.
       Alert.alert('Could not analyze photo', message, [
         { text: 'Cancel', style: 'cancel', onPress: () => setSelectedPhoto(null) },
-        { text: 'Add by hand', onPress: () => { setSelectedPhoto(null); onAddManual(); } },
+        {
+          text: nameHint ? 'Name it by hand' : 'Add by hand',
+          onPress: () => {
+            setSelectedPhoto(null);
+            onAddManual(nameHint || undefined);
+          },
+        },
         { text: 'Retry', onPress: () => analyzePhoto(uri) },
       ]);
     } finally {
@@ -255,7 +271,7 @@ export function ScanScreen({
           </Pressable>
         </View>
         {/* The log stays reachable when a scan is not: limit spent, server down, no camera. */}
-        <Pressable style={styles.manualButton} onPress={onAddManual} accessibilityRole="button">
+        <Pressable style={styles.manualButton} onPress={() => onAddManual()} accessibilityRole="button">
           <Text style={styles.manualButtonText}>Add without a photo</Text>
         </Pressable>
       </View>
@@ -279,6 +295,11 @@ export function ScanScreen({
                 {Math.round(item.confidence * 100)}% confidence
                 {item.ingredients.length > 0 ? ` · ${item.ingredients.join(', ')}` : ''}
               </Text>
+              {item.confidence < LOW_CONFIDENCE ? (
+                <Text style={styles.lowConfidence}>
+                  Not sure about this one. Check the name and the calories, and edit the entry after you add it.
+                </Text>
+              ) : null}
               <Text style={styles.resultMacros}>
                 {(scaled?.protein ?? item.protein ?? 0)}g protein ·{' '}
                 {(scaled?.carbs ?? item.carbs ?? 0)}g carbs ·{' '}
@@ -422,6 +443,7 @@ const styles = StyleSheet.create({
   resultName: { color: colors.ink, fontSize: 18, fontWeight: '800' },
   resultRange: { color: colors.amberDeep, fontSize: 16, fontWeight: '800' },
   confidence: { color: colors.muted, fontSize: 12, marginTop: 6 },
+  lowConfidence: { color: colors.amberDeep, fontSize: 11, fontWeight: '700', marginTop: 6, lineHeight: 16 },
   resultMacros: { color: colors.muted, fontSize: 11, marginTop: 4, fontWeight: '600' },
   portionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 17, paddingTop: 14, borderTopWidth: 1, borderTopColor: '#D5E1D3' },
   portionLabel: { color: colors.green, fontSize: 13, fontWeight: '700' },

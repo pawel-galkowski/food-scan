@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { normalizeItems } from './items.mjs';
+import { guessedNames, normalizeItems } from './items.mjs';
 
 // What the model hands us, minus whatever the case under test does not care about.
 const item = (name, minCalories, maxCalories, extra = {}) => ({
@@ -15,6 +15,20 @@ const item = (name, minCalories, maxCalories, extra = {}) => ({
 
 // Reads as "name low-high", so a wrong merge or fold is visible in the failure.
 const shape = (items) => items.map(({ name, minCalories, maxCalories }) => `${name} ${minCalories}-${maxCalories}`);
+
+test('names what the model saw even when the calories were unusable', () => {
+  // A coffee and a small pour of spirits have tiny ranges, so the estimate can come
+  // back with names but nothing storable. The app still needs those names.
+  assert.deepEqual(
+    guessedNames([item('Iced coffee', undefined, undefined), { name: 'Whiskey' }, { name: '   ' }, null, 'rice']),
+    ['Iced coffee', 'Whiskey'],
+  );
+  assert.deepEqual(guessedNames('not an array'), []);
+  assert.deepEqual(guessedNames([{ name: 'Whiskey' }, { name: 'whiskey' }, { name: 'Coffee' }]), [
+    'Whiskey',
+    'Coffee',
+  ]);
+});
 
 test('rejects items the app could not store', () => {
   assert.deepEqual(shape(normalizeItems([null, {}, 'rice', item('', 100, 200), item('Rice', undefined, 200)])), []);
