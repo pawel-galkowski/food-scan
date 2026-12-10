@@ -11,6 +11,8 @@ import { SheetModal, fieldStyles } from './SheetModal';
 type MealEditorProps = {
   /** The saved entry being changed; omit it to log a meal typed by hand. */
   meal?: Meal;
+  /** A name to start a typed entry with, such as what a failed scan recognised. */
+  initialName?: string;
   onCancel: () => void;
   onSave: (edit: MealEdit) => void;
 };
@@ -19,9 +21,9 @@ type MealEditorProps = {
  * covered, without scanning the photo again. With no meal supplied it is the
  * way to log a meal at all: a spent scan limit or an unreachable server should
  * not cost the day's entry. */
-export function MealEditor({ meal, onCancel, onSave }: MealEditorProps) {
+export function MealEditor({ meal, initialName, onCancel, onSave }: MealEditorProps) {
   const isNew = meal === undefined;
-  const [name, setName] = useState(meal?.name ?? '');
+  const [name, setName] = useState(meal?.name ?? initialName ?? '');
   const [calorieDraft, setCalorieDraft] = useState(meal ? String(meal.calories) : '');
   const [portion, setPortion] = useState(meal?.portion ?? 1);
   const [proteinDraft, setProteinDraft] = useState(meal?.protein != null ? String(meal.protein) : '');

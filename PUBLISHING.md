@@ -100,5 +100,6 @@ GitHub Actions is not used for this repository. Run the checks locally before yo
 - [ ] Run `npx tsc --noEmit`.
 - [ ] Run `EXPO_PUBLIC_API_URL=https://food-scan-api.onrender.com NODE_ENV=production npx expo config --type public --json` to confirm the release config loads.
 - [ ] Build the Android APK by hand when needed: `eas build -p android --profile preview`.
+- [ ] Build locally on G: only: `scripts/android-build.sh`. It keeps the Gradle home and every temp file on G:, because C: is the system disk and a full C: stops the build with "not enough disk space" (`Za mało miejsca na dysku`). The Android SDK and the emulator image stay on C: and are only read. The APK lands in `android/app/build/outputs/apk/release/app-release.apk`.
 - [ ] Render deploys the analysis service automatically when `main` changes, because the service is connected to this repository. No extra step is needed.
 - [ ] Add `GEMINI_API_KEY` only in the Render dashboard, never in the repository.

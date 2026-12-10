@@ -1,0 +1,46 @@
+appId: com.pawelgalkowski.foodscan
+name: Goals - change, save and survive a restart
+tags:
+  - goals
+---
+# The goal sheet has no scroll area and hiding the keyboard closes it (Back goes to
+# the modal's onRequestClose), so the flow saves with the Done key: the calorie field
+# runs save on onSubmitEditing.
+
+- launchApp:
+    clearState: true
+- assertVisible: "Goal 2,200 kcal · Edit"
+
+# Set a calorie goal and a protein goal.
+- tapOn: "Edit daily goal"
+- assertVisible: "^DAILY GOAL$"
+- tapOn: "Daily calorie goal"
+- waitForAnimationToEnd
+- eraseText
+- inputText: "2500"
+- assertVisible: "^2500$"
+- tapOn: "Protein goal in grams"
+- waitForAnimationToEnd
+# The first character typed after a tap is lost while the field takes focus, so
+# type a throwaway character, erase it, then type the value.
+- inputText: "0"
+- eraseText
+- inputText: "150"
+- assertVisible: "^150$"
+- tapOn: "Daily calorie goal"
+- waitForAnimationToEnd
+- pressKey: Enter
+
+- assertVisible: "Goal 2,500 kcal · Edit"
+- assertVisible: "^0 / 150 g$"
+
+# The calendar shows the same goal.
+- tapOn: "^Calendar$"
+- assertVisible: "Goal 2,500 kcal/day · Edit"
+- tapOn: "^Scan$"
+
+# A restart keeps both goals.
+- stopApp
+- launchApp
+- assertVisible: "Goal 2,500 kcal · Edit"
+- assertVisible: "^0 / 150 g$"

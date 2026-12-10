@@ -1,0 +1,49 @@
+appId: com.pawelgalkowski.foodscan
+name: Backup sheet - summary, empty state and restore entry point
+tags:
+  - backup
+---
+- launchApp:
+    clearState: true
+
+# The backup button sits below the fold.
+- scrollUntilVisible:
+    element:
+      text: "Back up or restore your meal log"
+    direction: DOWN
+
+# With an empty log the sheet says so.
+- tapOn: "Back up or restore your meal log"
+- assertVisible: "^LOG BACKUP$"
+- assertVisible: "Nothing logged yet."
+- assertVisible: "Restore the log from a file"
+- assertVisible: "Share backup"
+- tapOn: "Cancel"
+
+# After one meal the sheet counts it, saved with the Done key.
+- tapOn: "Add without a photo"
+- tapOn: "Meal name"
+- waitForAnimationToEnd
+- inputText: "Soup"
+- tapOn: "Total calories"
+- waitForAnimationToEnd
+# The first character typed after a tap is lost while the field takes focus, so
+# type a throwaway character, erase it, then type the value.
+- inputText: "0"
+- eraseText
+- inputText: "200"
+- assertVisible: "^200$"
+- tapOn: "Meal name"
+- waitForAnimationToEnd
+- pressKey: Enter
+- assertVisible: "^1 item$"
+
+- scrollUntilVisible:
+    element:
+      text: "Back up or restore your meal log"
+    direction: DOWN
+- tapOn: "Back up or restore your meal log"
+- assertVisible: "The log holds 1 meal."
+- assertVisible: "Restore the log from a file"
+- tapOn: "Cancel"
+- assertVisible: "Soup"
